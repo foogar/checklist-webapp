@@ -3,7 +3,7 @@
 Status: **draft for review** (v3 branch)
 
 Baseline: `v2.1.0` at `bed88bf`
-Framework reviewed: `kind-knight-framework` commit `f8a0938` (package version 0.2.1)
+Framework reviewed: `kind-knight-framework` commit `8b0e0c7` (tag `v0.3.0a2`)
 
 ## Goal
 
@@ -52,13 +52,11 @@ column into `oauth_accounts`. That makes the v2 → v3 data path much easier.
 
 These are verified absences in the framework, not assumptions:
 
-1. **Security headers.** Implemented in framework 0.2.1: baseline headers,
-   HTTPS-only HSTS, configurable CSP/report-only/nonce, COOP/CORP and a
-   disable switch. Two follow-ups before the checklist port:
-   - a `413` raised before the request is built bypasses all headers; construct
-     the request before reading the body, or apply headers from the scope.
-   - the app still owns `Cache-Control` (`no-store` for `/api/`, `no-cache` for
-     the shell, long-lived for hashed assets).
+1. **Security headers.** Implemented and verified in framework `v0.3.0a2`:
+   baseline headers, HTTPS-only HSTS, configurable CSP/report-only/nonce,
+   COOP/CORP, a disable switch, and coverage for body-read errors (`413`).
+   The app still owns `Cache-Control` (`no-store` for `/api/`, `no-cache` for
+   the shell, long-lived for hashed assets).
 2. **HTML error pages.** `App` catches every `HTTPError` and returns JSON.
    Browser navigations need the v2 HTML error page; API calls still need JSON.
    The framework needs an error-handler hook rather than a catch-all route.
@@ -158,9 +156,12 @@ Recommendation: install the framework from a pinned Git tag, with the OAuth
 extra:
 
 ```
-kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0
+kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a2
 uvicorn==0.44.0
 ```
+
+`v0.3.0a2` is the current pre-release with security headers and the `413` fix;
+pin the final `v0.3.0` once the remaining framework work lands.
 
 This adds `httpx` and its small dependency set. That is the main trade-off
 against v2's "only uvicorn" rule. The alternative is to keep the v2 stdlib
@@ -257,9 +258,7 @@ working baseline.
 
 Do these in the framework repo, tag 0.3.0, then pin it in v3:
 
-1. **Security headers** — implemented in framework 0.2.1. Remaining: apply the
-   baseline headers to a `413` before the request object is built, and add a
-   regression test for that path.
+1. **Security headers** — done in `v0.3.0a2`, including the body-read error path.
 2. `App(error_handler=...)`: let the app render HTML errors for pages and JSON
    for API paths.
 3. Migration hook: either an `extra_migrations` parameter on `init_db()` or a
@@ -273,9 +272,9 @@ Do these in the framework repo, tag 0.3.0, then pin it in v3:
 
 ## Milestones
 
-1. **Framework 0.3** — security headers (0.2.1, minus the `413` edge),
-   error hook, migrations, OAuth next, cookie name, CSRF origin checks, secret
-   validation; tag and test.
+1. **Framework 0.3** — security headers (done in `v0.3.0a2`), error hook,
+   migrations, OAuth next, cookie name, CSRF origin checks, secret validation;
+   tag and test.
 2. **v3 skeleton** — app package, Settings/validation, `make_app`, shell,
    manifest, service worker, static, health, logging, security headers, HTML
    errors. Port the shell/PWA tests.
@@ -290,7 +289,8 @@ Do these in the framework repo, tag 0.3.0, then pin it in v3:
 
 ## Risks
 
-- Security headers and HTML errors must be in place before any public cutover.
+- HTML error pages, the CSRF origin check, and the app-level cache headers must
+  be in place before any public cutover.
 - The framework's user rebuild changes `users.email` to nullable and moves
   `google_sub`; test against a copy of the production DB before deploying.
 - `httpx` is a new runtime dependency if we use framework OAuth.
