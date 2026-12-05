@@ -3,7 +3,7 @@
 Status: **draft for review** (v3 branch)
 
 Baseline: `v2.1.0` at `bed88bf`
-Framework reviewed: `kind-knight-framework` commit `8b9aead` (tag `v0.3.0a3`)
+Framework reviewed: `kind-knight-framework` commit `b33cc00` (tag `v0.3.0a4`)
 
 ## Goal
 
@@ -50,7 +50,7 @@ column into `oauth_accounts`. That makes the v2 → v3 data path much easier.
 
 ## Framework coverage
 
-The generic framework gaps have been implemented in `v0.3.0a3`:
+The generic framework gaps have been implemented in `v0.3.0a4`:
 
 1. **Security headers** — baseline headers, HTTPS-only HSTS, configurable CSP,
    COOP/CORP, nonce/report-only, and body-read errors (`413`).
@@ -146,11 +146,11 @@ Recommendation: install the framework from a pinned Git tag, with the OAuth
 extra:
 
 ```
-kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a3
+kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a4
 uvicorn==0.44.0
 ```
 
-`v0.3.0a3` is the current pre-release; pin the final `v0.3.0` once app
+`v0.3.0a4` is the current pre-release; pin the final `v0.3.0` once app
 integration is verified.
 
 This adds `httpx` and its small dependency set. That is the main trade-off
@@ -219,11 +219,9 @@ migration test against a real v2 database fixture.
   from `/auth/providers`, with account linking and a linked-accounts section.
   Facebook needs `OAUTH_FACEBOOK_CLIENT_ID` / `OAUTH_FACEBOOK_CLIENT_SECRET`
   and `https://checklist.foogar.com/auth/facebook/callback` in its app config.
-  Facebook may omit email and does not provide a verification flag, so its
-  email is treated as unverified: it never auto-links to an existing account.
-  Use the explicit `?link=1` flow from account settings; a signed-out Facebook
-  login with an already-used email creates a separate account, which is the
-  safe default.
+  This app opts into `OAUTH_FACEBOOK_TRUST_EMAIL=1`, so a Facebook email is
+  treated as trusted for auto-linking. Facebook may still omit an email; in
+  that case it creates a separate account and can be linked later.
 - **Sign out everywhere is in v3.0:** expose `/auth/logout-all` in the account
   UI.
 - Defer server-side sessions/active-devices and email invites; link invites
@@ -261,7 +259,7 @@ If we add WebSockets later:
 7. **Request logging and health DB check** — operational improvements for free.
 8. **Server-side sessions** — later, if we want an active-devices list.
 
-## Framework changes — completed in `v0.3.0a3`
+## Framework changes — completed in `v0.3.0a4`
 
 1. **Security headers** — baseline headers, HTTPS-only HSTS, configurable CSP,
    COOP/CORP, nonce/report-only, and body-read errors (`413`).
@@ -273,11 +271,13 @@ If we add WebSockets later:
 6. `Origin` / `Sec-Fetch-Site` validation in `require_csrf`, with
    `allowed_origins` for credentialed CORS.
 7. Production `SESSION_SECRET` — 32+ characters, known placeholders rejected.
-8. Release tags — `v0.3.0a3`; cut the final `v0.3.0` after app integration.
+8. Release tags - `v0.3.0a4`; cut the final `v0.3.0` after app integration.
+9. Facebook email trust - `OAUTH_FACEBOOK_TRUST_EMAIL=1` now marks the email
+   verified for linking; off by default.
 
 ## Milestones
 
-1. **Framework 0.3** — done at `v0.3.0a3`; 58 framework tests pass.
+1. **Framework 0.3** — done at `v0.3.0a4`; 59 framework tests pass.
 2. **v3 skeleton** — app package with pytest scaffolding, Settings/validation,
    `make_app`, shell, manifest, service worker, static, health, logging,
    security headers, HTML errors. Port the shell/PWA tests.
@@ -308,7 +308,7 @@ If we add WebSockets later:
 ## Decisions
 
 - **OAuth dependency** — `kind-knight-framework[oauth]` (`httpx`).
-- **Framework changes** — landed at `v0.3.0a3`.
+- **Framework changes** — landed at `v0.3.0a4`.
 - **Google redirect URI** — add
   `https://checklist.foogar.com/auth/google/callback` and use the framework
   callback; keep the old alias only during cutover.
