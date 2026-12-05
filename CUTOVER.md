@@ -11,37 +11,38 @@ This was dry-run locally against the 2026-12-05 production backup:
 
 ## Before touching production
 
-1. **Find the real runtime.** The live checkout is `/opt/checklist` and the
-   database sits beside it. If the `checklist` user does not exist, either
-   create it for the unit or change `User=` to the account the service already
-   uses.
+1. **Confirm the runtime and paths.** The live host uses:
+
+   ```text
+   checkout:  /opt/checklist
+   venv:      /opt/checklist/venv
+   service:   root
+   unit:      /etc/systemd/system/checklist.service
+   database:  read DATABASE_PATH from .env
+   ```
+
+   Verify rather than assume:
 
    ```bash
    cd /opt/checklist
-   systemctl cat checklist | grep -E 'User|WorkingDirectory|ExecStart|Environment'
-   systemctl show checklist -p User -p ExecStart -p WorkingDirectory
-   command -v python
-   python -V
-   ```
-
-   The service needs read access to `/opt/checklist`, including `.env`, and
-   write access to `/opt/checklist` for `checklist.db` and its WAL files. The
-   database now defaults to `/opt/checklist/checklist.db` when `DATABASE_PATH`
-   is empty. Setting it explicitly is recommended.
-
-   ```bash
+   systemctl cat checklist
+   systemctl show checklist -p User -p ExecStart -p WorkingDirectory -p FragmentPath
+   /opt/checklist/venv/bin/python -V
    grep -E 'DATABASE_PATH|PUBLIC_BASE_URL|OAUTH_' .env
+   ls -lh "$(grep -E '^DATABASE_PATH=' .env | cut -d= -f2-)"
    ```
 
-2. **Confirm the database path.** With `DATABASE_PATH` unset or empty v3 uses
-   `/opt/checklist/checklist.db`, matching v2. Do not run `git clean` in this
-   checkout; it would delete the live database.
+   `DATABASE_PATH` is now set explicitly; v3 reads the same value. The service
+   runs as root, so it can write the database and `/var/backups`.
+
+2. **Do not run `git clean` in this checkout.** The live database is inside it;
+   `git clean -xdf` would delete the database and its WAL files.
 
 3. **Take a consistent v2 backup.**
 
    ```bash
-   sudo install -d -o root -g root /var/backups/checklist
-   python main.py backup --out "/var/backups/checklist/backup-before-v3-$(date +%F-%H%M).db"
+   sudo install -d -m 0755 /var/backups/checklist
+   venv/bin/python main.py backup --out "/var/backups/checklist/backup-before-v3-$(date +%F-%H%M).db"
    ls -lh /var/backups/checklist/backup-before-v3-*.db
    ```
 
@@ -56,8 +57,8 @@ This was dry-run locally against the 2026-12-05 production backup:
    git fetch origin
    git checkout v3
    git pull origin v3
-   python -m pip install -r requirements.txt
-   python -c "import kind_knight_framework as k; print(k.__version__)"
+   venv/bin/python -m pip install -r requirements.txt
+   venv/bin/python -c "import kind_knight_framework as k; print(k.__version__)"
    ```
 
    Expect `0.3.0a5`.
@@ -66,7 +67,7 @@ This was dry-run locally against the 2026-12-05 production backup:
 
    ```bash
    cp "/var/backups/checklist/backup-before-v3-<stamp>.db" /tmp/v3-check.db
-   DATABASE_PATH=/tmp/v3-check.db python -m checklist migrate
+   DATABASE_PATH=/tmp/v3-check.db venv/bin/python -m checklist migrate
    ```
 
    Expect `6`. Check the counts against v2:
@@ -79,18 +80,27 @@ This was dry-run locally against the 2026-12-05 production backup:
 
 ```bash
 sudo systemctl stop checklist
-python main.py backup --out "/var/backups/checklist/backup-final-v2-$(date +%F-%H%M).db"
-python -m checklist migrate
+venv/bin/python main.py backup --out "/var/backups/checklist/backup-final-v2-$(date +%F-%H%M).db"
+venv/bin/python -m checklist migrate
 sudo systemctl start checklist
 sudo systemctl status checklist --no-pager
 ```
 
-If the installed unit still points at `main:app`, update `ExecStart` to
-`checklist.main:app` and reload:
+The installed unit still runs `main:app`. Update only that executable target,
+keeping the existing arguments:
 
 ```bash
-sudo systemctl edit --full checklist
+sudo sed -i 's#venv/bin/uvicorn main:app#venv/bin/uvicorn checklist.main:app#' \
+  /etc/systemd/system/checklist.service
 sudo systemctl daemon-reload
+sudo systemctl restart checklist
+```
+
+Then verify:
+
+```bash
+systemctl show checklist -p ExecStart
+curl -fsS http://127.0.0.1:8000/health
 ```
 
 ## Smoke test
@@ -119,15 +129,17 @@ migrated database**. A code rollback must restore the backup first.
 ```bash
 sudo systemctl stop checklist
 git checkout main
-python -m pip install -r requirements.txt
-cp "/var/backups/checklist/backup-final-v2-<stamp>.db" /opt/checklist/checklist.db
+venv/bin/python -m pip install -r requirements.txt
+DB="$(grep -E '^DATABASE_PATH=' .env | cut -d= -f2-)"
+cp "/var/backups/checklist/backup-final-v2-<stamp>.db" "$DB"
+sudo sed -i 's#venv/bin/uvicorn checklist.main:app#venv/bin/uvicorn main:app#' \
+  /etc/systemd/system/checklist.service
+sudo systemctl daemon-reload
 sudo systemctl start checklist
 sudo systemctl status checklist --no-pager
 ```
 
-Replace `/opt/checklist/checklist.db` with `$DATABASE_PATH` if it is set
-explicitly. Confirm the old site loads and sign-in works before closing the
-incident.
+Confirm the old site loads and sign-in works before closing the incident.
 
 ## After the cutover
 

@@ -114,27 +114,24 @@ reach.**
 The target is a small Linux host behind Cloudflare Tunnel. Bind uvicorn to
 loopback and let the tunnel terminate TLS.
 
-A hardened unit file lives at `deploy/checklist.service`. It assumes:
+A unit file lives at `deploy/checklist.service`, matching the current host:
 
-- the checkout is `/opt/checklist`,
-- the database is `/opt/checklist/checklist.db` (the default when
-  `DATABASE_PATH` is empty),
-- the service runs as the `checklist` user,
-- backups go to `/var/backups/checklist`.
-
-Create the runtime user and permissions before enabling the unit:
+- checkout `/opt/checklist`
+- virtualenv `/opt/checklist/venv`
+- database path from `DATABASE_PATH` in `.env` (currently
+  `/opt/checklist/checklist.db`)
+- service runs as `root`
+- backups go to `/var/backups/checklist`
 
 ```bash
-sudo useradd --system --home /opt/checklist --shell /usr/sbin/nologin checklist
-sudo chgrp checklist /opt/checklist/.env
-sudo chmod 640 /opt/checklist/.env
-sudo chown checklist:checklist /opt/checklist/checklist.db*
-sudo install -d -o checklist -g checklist /var/backups/checklist
-
+sudo install -d -m 0755 /var/backups/checklist
 sudo cp deploy/checklist.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now checklist
 ```
+
+For a hardened deployment, create a dedicated `checklist` user, give it write
+access to the database and `.env`, and change `User=` in the unit.
 
 The database lives inside the checkout for this deployment, so never run
 `git clean -xdf` there; it would delete the live database and its WAL files.
