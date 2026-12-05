@@ -3,7 +3,7 @@
 Status: **draft for review** (v3 branch)
 
 Baseline: `v2.1.0` at `bed88bf`
-Framework reviewed: `kind-knight-framework` commit `c53a00b` (package version 0.2.0)
+Framework reviewed: `kind-knight-framework` commit `f8a0938` (package version 0.2.1)
 
 ## Goal
 
@@ -52,10 +52,13 @@ column into `oauth_accounts`. That makes the v2 → v3 data path much easier.
 
 These are verified absences in the framework, not assumptions:
 
-1. **Security headers.** `Settings.csp_enabled` exists but nothing reads it.
-   There is no CSP, HSTS, `X-Frame-Options`, `nosniff`, referrer policy, or
-   permissions policy. The v2 app has all of these. This must be fixed before
-   v3 serves a page.
+1. **Security headers.** Implemented in framework 0.2.1: baseline headers,
+   HTTPS-only HSTS, configurable CSP/report-only/nonce, COOP/CORP and a
+   disable switch. Two follow-ups before the checklist port:
+   - a `413` raised before the request is built bypasses all headers; construct
+     the request before reading the body, or apply headers from the scope.
+   - the app still owns `Cache-Control` (`no-store` for `/api/`, `no-cache` for
+     the shell, long-lived for hashed assets).
 2. **HTML error pages.** `App` catches every `HTTPError` and returns JSON.
    Browser navigations need the v2 HTML error page; API calls still need JSON.
    The framework needs an error-handler hook rather than a catch-all route.
@@ -77,6 +80,37 @@ These are verified absences in the framework, not assumptions:
    content hashes into their URLs. The framework's static helper does not know
    about the shell, so the shell renderer stays app-side; no framework change is
    required.
+
+### Checklist security configuration
+
+Use an explicit `SecurityConfig` rather than the framework's default CSP, so
+the policy matches v2 exactly:
+
+```python
+CHECKLIST_SECURITY = SecurityConfig(
+    hsts_include_subdomains=True,
+    extra={"X-DNS-Prefetch-Control": "off"},
+    csp=CspConfig(
+        default_src=("'self'",),
+        script_src=("'self'",),
+        style_src=("'self'",),
+        img_src=("'self'", "data:"),
+        font_src=("'self'",),
+        connect_src=("'self'",),
+        manifest_src=("'self'",),
+        worker_src=("'self'",),
+        object_src=("'none'",),
+        base_uri=("'none'",),
+        form_action=("'self'",),
+        frame_ancestors=("'none'",),
+        extra={"require-trusted-types-for": ("'script'",)},
+    ),
+)
+```
+
+`CSP_ENABLED` defaults to off in the framework; passing this object enables the
+CSP without relying on the environment. Do not enable report-only mode in
+production. `Cache-Control` remains an app-level concern.
 
 ## Proposed architecture
 
@@ -223,8 +257,9 @@ working baseline.
 
 Do these in the framework repo, tag 0.3.0, then pin it in v3:
 
-1. `security.py`: CSP/HSTS/XFO/nosniff/referrer/permissions middleware, driven by
-   `Settings.csp_enabled` and `session_cookie_secure`.
+1. **Security headers** — implemented in framework 0.2.1. Remaining: apply the
+   baseline headers to a `413` before the request object is built, and add a
+   regression test for that path.
 2. `App(error_handler=...)`: let the app render HTML errors for pages and JSON
    for API paths.
 3. Migration hook: either an `extra_migrations` parameter on `init_db()` or a
@@ -238,8 +273,9 @@ Do these in the framework repo, tag 0.3.0, then pin it in v3:
 
 ## Milestones
 
-1. **Framework 0.3** — security headers, error hook, migrations, OAuth next,
-   cookie name, secret validation; tag and test.
+1. **Framework 0.3** — security headers (0.2.1, minus the `413` edge),
+   error hook, migrations, OAuth next, cookie name, CSRF origin checks, secret
+   validation; tag and test.
 2. **v3 skeleton** — app package, Settings/validation, `make_app`, shell,
    manifest, service worker, static, health, logging, security headers, HTML
    errors. Port the shell/PWA tests.
