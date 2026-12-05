@@ -1,6 +1,6 @@
 # Checklist v3 — rebuild on Kind Knight Framework
 
-Status: **draft for review** (v3 branch)
+Status: **v3.0.0 shipped** (merged to `main`)
 
 Baseline: live v2.1.0 behaviour at `f6cbadb` (the `v2.1.0` tag is `bed88bf`;
 the newer commits are formatting and README only)
@@ -330,11 +330,11 @@ milestones and can be prepared in parallel:
    reorder, export/import and idempotency are ported and covered by pytest.
 5. **Sharing and live state** — done. Invite links, roles, blocks, members,
    activity, state/ETag, presence, polling and the offline queue are ported.
-6. **Hardening and cutover** — in progress. The README now covers v3 setup,
-   providers, deployment, backups, migration and layout, and the edge-case
-   suite covers validation, invite limits, role changes, blocks and scheduled
-   reset. Remaining: CSP/PWA/Lighthouse checks, cross-device checks, the live
-   cutover and a proven rollback.
+6. **Hardening and cutover** — done. The README covers v3 setup, providers,
+   deployment, backups, migration and layout; the edge-case suite covers
+   validation, invite limits, role changes, blocks and scheduled reset. The
+   production database migrated from schema 4 to 6, and v3 is serving
+   `checklist.foogar.com` with Google and GitHub sign-in.
    backup, deploy, rollback.
 
 ## Risks
