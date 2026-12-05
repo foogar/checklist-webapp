@@ -370,7 +370,7 @@ milestones and can be prepared in parallel:
 
 ## Cutover and rollback
 
-Same shape as v2:
+See `CUTOVER.md` for the runbook. Same shape as v2:
 
 1. Back up the v2 database.
 2. Deploy v3 against a copy first; run the migration and compare lists/tasks.
