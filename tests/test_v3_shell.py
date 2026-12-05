@@ -91,6 +91,43 @@ def test_shell_builds_sign_in_buttons_from_the_provider_list(client):
 
     assert 'data-slot="providers"' in shell
     assert '"/auth/providers"' in script
+    assert 'id="dlg-account"' in shell
+    assert 'action="/auth/logout-all"' in shell
+
+
+def test_accounts_payload_unlink_guard_and_sign_out_everywhere(client):
+    from kind_knight_framework import database
+    from kind_knight_framework.auth.providers import OAuthIdentity
+
+    client.get("/auth/dev-login?email=test@example.com")
+    me = client.get("/api/me").json()
+    uid = me["user"]["id"]
+
+    database.link_account(
+        uid,
+        OAuthIdentity(
+            provider="google",
+            subject="google-test",
+            email="test@example.com",
+            email_verified=True,
+        ),
+    )
+
+    me = client.get("/api/me").json()
+    assert me["accounts"] == [
+        {
+            "provider": "google",
+            "email": "test@example.com",
+            "email_verified": True,
+        }
+    ]
+
+    # The only linked method cannot be removed.
+    assert client.post("/auth/unlink/google", data={"csrf": me["csrf"]}).status == 400
+
+    logout_all = client.post("/auth/logout-all", data={"csrf": me["csrf"]})
+    assert logout_all.status == 303
+    assert client.get("/api/me").json()["user"] is None
 
 
 def test_configured_providers_only_and_facebook_stays_disabled(client):

@@ -28,6 +28,22 @@ def _settings(request: Request):
     return request.state["settings"]
 
 
+def current_user(request: Request):
+    """Return the signed-in user, or ``None``."""
+
+    uid = session_user_id(request)
+    return database.get_user(uid) if uid is not None else None
+
+
+def require_user(request: Request):
+    """Return the signed-in user or reject the request."""
+
+    user = current_user(request)
+    if user is None:
+        raise HTTPError(401, "Sign in required")
+    return user
+
+
 def safe_next(value: str) -> str:
     """Return a local path, or ``/`` for anything that could redirect away.
 
@@ -54,11 +70,20 @@ async def api_me(request: Request) -> Response:
 
     uid = session_user_id(request)
     user = database.get_user(uid) if uid is not None else None
+    accounts = database.list_oauth_accounts(uid) if uid is not None else []
     return json_response(
         {
             "user": user,
             "csrf": request.session.get("csrf", ""),
             "server_time": utcnow(),
+            "accounts": [
+                {
+                    "provider": account["provider"],
+                    "email": account["email"],
+                    "email_verified": bool(account["email_verified"]),
+                }
+                for account in accounts
+            ],
         }
     )
 

@@ -17,6 +17,7 @@ const state = {
   user: null,
   csrf: "",
   providers: [],
+  accounts: [],
   offline: !navigator.onLine,
   lists: [],
   activeId: null,
@@ -61,6 +62,7 @@ const dom = {
   newListForm: document.getElementById("form-new-list"),
   confirmDialog: document.getElementById("dlg-confirm"),
   shareDialog: document.getElementById("dlg-share"),
+  accountDialog: document.getElementById("dlg-account"),
   settingsDialog: document.getElementById("dlg-settings"),
   inviteForm: document.getElementById("form-invite"),
   settingsForm: document.getElementById("form-settings"),
@@ -404,6 +406,8 @@ function renderAuth() {
     const fragment = clone(templates.signedIn);
     fill(fragment, "name", state.user.name || state.user.email);
     fill(fragment, "csrf", state.csrf);
+    const account = fragment.querySelector('[data-action="account"]');
+    if (account) account.addEventListener("click", openAccountDialog);
     dom.authSlot.append(fragment);
   } else {
     const providers = orderedProviders();
@@ -454,6 +458,96 @@ function renderWelcome() {
   const slot = fragment.querySelector('[data-slot="providers"]');
   if (slot) slot.replaceChildren(...providerButtons());
   dom.main.replaceChildren(fragment);
+}
+
+function openAccountDialog() {
+  renderAccount();
+  dom.accountDialog.showModal();
+}
+
+function renderAccount() {
+  const dialog = dom.accountDialog;
+  fill(dialog, "email", state.user.email || state.user.name || "");
+  for (const input of dialog.querySelectorAll('[data-field="csrf"]')) {
+    input.value = state.csrf;
+  }
+  const slot = dialog.querySelector('[data-slot="accounts"]');
+  if (slot) slot.replaceChildren(...accountRows());
+}
+
+function accountRows() {
+  const linked = new Map(state.accounts.map((account) => [account.provider, account]));
+  const names = [
+    ...new Set([
+      ...orderedProviders(),
+      ...state.accounts.map((account) => account.provider),
+    ]),
+  ];
+  if (!names.length) {
+    const empty = document.createElement("li");
+    empty.className = "muted";
+    empty.textContent = "No sign-in methods are configured.";
+    return [empty];
+  }
+
+  return names.map((name) => {
+    const item = document.createElement("li");
+    item.className = "account-row";
+
+    const info = document.createElement("div");
+    info.className = "account-info";
+    const title = document.createElement("span");
+    title.className = "account-provider";
+    title.textContent = PROVIDER_LABELS[name] || name;
+    info.append(title);
+
+    const account = linked.get(name);
+    if (account) {
+      const detail = document.createElement("span");
+      detail.className = "muted";
+      detail.textContent = account.email || "Connected";
+      info.append(detail);
+    }
+    item.append(info);
+
+    if (account) {
+      if (state.accounts.length <= 1) {
+        const note = document.createElement("span");
+        note.className = "muted";
+        note.textContent = "Last sign-in method";
+        item.append(note);
+      } else {
+        item.append(unlinkForm(name));
+      }
+    } else {
+      const link = document.createElement("a");
+      link.className = "button button-ghost";
+      link.href = `/auth/${name}/login?link=1`;
+      link.textContent = "Connect";
+      item.append(link);
+    }
+    return item;
+  });
+}
+
+function unlinkForm(provider) {
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = `/auth/unlink/${provider}`;
+  form.className = "logout-form";
+
+  const csrf = document.createElement("input");
+  csrf.type = "hidden";
+  csrf.name = "csrf";
+  csrf.value = state.csrf;
+
+  const button = document.createElement("button");
+  button.type = "submit";
+  button.className = "button button-danger";
+  button.textContent = "Disconnect";
+
+  form.append(csrf, button);
+  return form;
 }
 
 function renderOverview() {
@@ -2557,6 +2651,7 @@ async function loadMe() {
   const data = await apiJson("/api/me");
   state.user = data.user || null;
   state.csrf = data.csrf || "";
+  state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
 }
 
 async function loadProviders() {

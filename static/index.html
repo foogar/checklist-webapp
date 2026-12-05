@@ -173,10 +173,33 @@
     </form>
   </dialog>
 
+  <dialog class="dialog" id="dlg-account">
+    <div class="dialog-body">
+      <h2>Your account</h2>
+      <p class="muted">Signed in as <span data-field="email"></span></p>
+
+      <section class="share-section">
+        <h3>Sign-in methods</h3>
+        <ul class="member-list" data-slot="accounts"></ul>
+      </section>
+
+      <p class="muted">Every linked provider can sign in to this same account.</p>
+
+      <div class="dialog-actions">
+        <form method="post" action="/auth/logout-all" class="logout-form">
+          <input type="hidden" name="csrf" data-field="csrf">
+          <button type="submit" class="button button-danger">Sign out everywhere</button>
+        </form>
+        <button type="button" class="button" data-action="close-dialog">Close</button>
+      </div>
+    </div>
+  </dialog>
+
   <input type="file" id="import-file" accept="application/json,.json" hidden>
 
   <template id="tpl-signed-in">
     <span class="user-name" data-field="name"></span>
+    <button type="button" class="link-button" data-action="account">Account</button>
     <form method="post" action="/auth/logout" class="logout-form">
       <input type="hidden" name="csrf" data-field="csrf">
       <button type="submit" class="link-button">Log out</button>

@@ -319,21 +319,20 @@ milestones and can be prepared in parallel:
 ## Milestones
 
 1. **Framework 0.3** — done at `v0.3.0a5`; 61 framework tests pass.
-2. **v3 skeleton** — in progress. Package, pytest scaffolding, `make_app`,
-   app migration `6`, shell/PWA routes, health, logging, security headers,
-   HTML errors and the v2 auth aliases are in place and covered by the first
-   pytest suite. Remaining: port the rest of the shell/PWA checks.
-3. **Data and auth** — in progress. Framework users/OAuth and app migration 6
-   are done, and the migration passed against the production backup (users,
-   lists and tasks preserved, Google identities moved). Google + GitHub sign-in
-   is wired with provider buttons; Facebook stays disabled until configured.
-   Remaining: account-linking/settings UI, sign-out-everywhere UI and the full
-   auth test port.
-4. **Core app** — lists, tasks, categories, bulk actions, reset, export/import,
-   ported API tests.
-5. **Sharing and live state** — invite links, roles, blocks, members, state
-   endpoint, presence, activity, polling, offline queue.
-6. **Hardening and cutover** — CSP/PWA/Lighthouse, cross-device checks, docs,
+2. **v3 skeleton** — done. Package, pytest scaffolding, `make_app`, app
+   migration `6`, shell/PWA routes, health, logging, security headers, HTML
+   errors, v2 auth aliases and the first shell/PWA tests are in place.
+3. **Data and auth** — done. Framework users/OAuth and app migration 6 pass
+   against a synthetic v2 database and the production backup. Google + GitHub
+   sign-in, provider buttons, account linking, disconnect and sign-out-everywhere
+   are wired; Facebook stays disabled until configured.
+4. **Core app** — done. Lists, tasks, categories, bulk actions, reset,
+   reorder, export/import and idempotency are ported and covered by pytest.
+5. **Sharing and live state** — done. Invite links, roles, blocks, members,
+   activity, state/ETag, presence, polling and the offline queue are ported.
+6. **Hardening and cutover** — in progress. Remaining: port the rest of the v2
+   edge-case tests, CSP/PWA/Lighthouse checks, cross-device checks, docs,
+   backup, deploy and rollback.
    backup, deploy, rollback.
 
 ## Risks

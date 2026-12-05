@@ -19,14 +19,18 @@ from kind_knight_framework import (
     html_response,
     json_response,
     make_app,
+    route,
 )
 from kind_knight_framework.auth import oauth
 from kind_knight_framework.logger import RequestLogger
 
 from . import auth as _auth_routes  # noqa: F401 - registers app auth routes
+from . import lists_api
 from . import pages as _page_routes  # noqa: F401 - registers app pages
 from . import APP_DIR
 from .schema import APP_MIGRATIONS
+
+lists_api.register(route)
 
 CHECKLIST_CSP = CspConfig(
     default_src=("'self'",),
