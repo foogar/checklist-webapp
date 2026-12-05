@@ -83,7 +83,9 @@ class TestClient:
             payload = body
 
         if headers:
-            request_headers.update({name.lower(): value for name, value in headers.items()})
+            request_headers.update(
+                {name.lower(): value for name, value in headers.items()}
+            )
 
         scope = {
             "type": "http",

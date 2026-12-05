@@ -90,7 +90,9 @@ class Response:
             parts.append(f"SameSite={same_site}")
         self.cookies.append("; ".join(parts))
 
-    def delete_cookie(self, name: str, *, path: str = "/", secure: bool = False) -> None:
+    def delete_cookie(
+        self, name: str, *, path: str = "/", secure: bool = False
+    ) -> None:
         self.set_cookie(name, "", max_age=0, path=path, secure=secure)
 
 
@@ -126,8 +128,12 @@ def json_response(
     return Response(status=status, body=body, headers=merged)
 
 
-def text_response(text: str, status: int = 200, content_type: str = "text/plain; charset=utf-8") -> Response:
-    return Response(status=status, body=text.encode("utf-8"), headers={"Content-Type": content_type})
+def text_response(
+    text: str, status: int = 200, content_type: str = "text/plain; charset=utf-8"
+) -> Response:
+    return Response(
+        status=status, body=text.encode("utf-8"), headers={"Content-Type": content_type}
+    )
 
 
 def html_response(html: str, status: int = 200) -> Response:

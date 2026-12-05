@@ -181,9 +181,13 @@ def _migrate_2(conn: sqlite3.Connection) -> None:
     _add_column(conn, "lists", "reset_tz", "TEXT")
     _add_column(conn, "lists", "next_reset_at", "TEXT")
 
-    _add_column(conn, "tasks", "created_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL")
+    _add_column(
+        conn, "tasks", "created_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"
+    )
     _add_column(conn, "tasks", "completed_at", "TEXT")
-    _add_column(conn, "tasks", "completed_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL")
+    _add_column(
+        conn, "tasks", "completed_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"
+    )
     _add_column(conn, "tasks", "updated_at", "TEXT")
     _add_column(conn, "tasks", "deleted_at", "TEXT")
 
@@ -192,8 +196,7 @@ def _migrate_2(conn: sqlite3.Connection) -> None:
     _add_column(conn, "list_shares", "joined_at", "TEXT")
     _add_column(conn, "list_shares", "via_token_id", "INTEGER")
 
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS invite_tokens (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             token_hash TEXT NOT NULL UNIQUE,
@@ -208,16 +211,14 @@ def _migrate_2(conn: sqlite3.Connection) -> None:
             FOREIGN KEY(list_id) REFERENCES lists(id) ON DELETE CASCADE,
             FOREIGN KEY(created_by) REFERENCES users(id) ON DELETE CASCADE
         )
-        """
-    )
+        """)
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_invite_tokens_list ON invite_tokens(list_id)"
     )
 
     # Removal has to be sticky: without this, someone removed while an invite
     # link is still circulating could simply open it again.
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS list_blocks (
             list_id INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
@@ -227,11 +228,9 @@ def _migrate_2(conn: sqlite3.Connection) -> None:
             FOREIGN KEY(list_id) REFERENCES lists(id) ON DELETE CASCADE,
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
         )
-        """
-    )
+        """)
 
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS activity (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             list_id INTEGER NOT NULL,
@@ -243,14 +242,12 @@ def _migrate_2(conn: sqlite3.Connection) -> None:
             FOREIGN KEY(list_id) REFERENCES lists(id) ON DELETE CASCADE,
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
         )
-        """
-    )
+        """)
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_activity_list ON activity(list_id, id DESC)"
     )
 
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS idempotency (
             key TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL,
@@ -258,8 +255,7 @@ def _migrate_2(conn: sqlite3.Connection) -> None:
             response_json TEXT NOT NULL,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
-        """
-    )
+        """)
 
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_tasks_list_position "

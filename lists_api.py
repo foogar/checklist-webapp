@@ -83,7 +83,9 @@ def _body(request: Request) -> dict[str, Any]:
     return data
 
 
-def _text(data: dict[str, Any], field: str, max_length: int, required: bool = True) -> str:
+def _text(
+    data: dict[str, Any], field: str, max_length: int, required: bool = True
+) -> str:
     value = data.get(field)
     if value is None:
         if required:
@@ -131,9 +133,7 @@ def _category_value(value: Any) -> str | None:
 
 
 def _role(conn: sqlite3.Connection, list_id: int, user_id: int) -> str | None:
-    row = conn.execute(
-        "SELECT user_id FROM lists WHERE id = ?", (list_id,)
-    ).fetchone()
+    row = conn.execute("SELECT user_id FROM lists WHERE id = ?", (list_id,)).fetchone()
     if row is None:
         return None
     if row["user_id"] == user_id:
@@ -280,7 +280,9 @@ def _record(
     )
 
 
-def _activity(conn: sqlite3.Connection, list_id: int, limit: int = 20) -> list[dict[str, Any]]:
+def _activity(
+    conn: sqlite3.Connection, list_id: int, limit: int = 20
+) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
         SELECT a.id, a.action, a.task_id, a.detail, a.created_at,
@@ -748,8 +750,10 @@ def register(route) -> None:
                         ),
                     )
                     cutoff = (
-                        datetime.now(dt_timezone.utc) - timedelta(hours=24)
-                    ).isoformat(timespec="seconds").replace("+00:00", "Z")
+                        (datetime.now(dt_timezone.utc) - timedelta(hours=24))
+                        .isoformat(timespec="seconds")
+                        .replace("+00:00", "Z")
+                    )
                     conn.execute(
                         "DELETE FROM idempotency WHERE created_at < ?", (cutoff,)
                     )
@@ -795,7 +799,9 @@ def register(route) -> None:
             row = conn.execute(
                 "SELECT title FROM tasks WHERE id = ?", (task_id,)
             ).fetchone()
-            activity_title = new_title if new_title is not None else (row["title"] if row else "")
+            activity_title = (
+                new_title if new_title is not None else (row["title"] if row else "")
+            )
             with transaction(conn):
                 values.extend([utcnow(), task_id])
                 conn.execute(
@@ -863,7 +869,9 @@ def register(route) -> None:
                     (utcnow(), task_id),
                 )
                 _touch(conn, list_id)
-                _record(conn, list_id, user["id"], "task.restored", task_id, row["title"])
+                _record(
+                    conn, list_id, user["id"], "task.restored", task_id, row["title"]
+                )
             result = _fetch_task(conn, task_id)
             version = _version(conn, list_id)
         return json_response({"task": result, "version": version})
@@ -1069,8 +1077,10 @@ def register(route) -> None:
                         ),
                     )
                     cutoff = (
-                        datetime.now(dt_timezone.utc) - timedelta(hours=24)
-                    ).isoformat(timespec="seconds").replace("+00:00", "Z")
+                        (datetime.now(dt_timezone.utc) - timedelta(hours=24))
+                        .isoformat(timespec="seconds")
+                        .replace("+00:00", "Z")
+                    )
                     conn.execute(
                         "DELETE FROM idempotency WHERE created_at < ?", (cutoff,)
                     )
@@ -1095,7 +1105,10 @@ def register(route) -> None:
                 )
                 _touch(conn, list_id)
                 _record(conn, list_id, user["id"], "list.reset")
-            result = {"version": _version(conn, list_id), "tasks": _tasks(conn, list_id)}
+            result = {
+                "version": _version(conn, list_id),
+                "tasks": _tasks(conn, list_id),
+            }
         return json_response(result)
 
     # -- sharing ----------------------------------------------------------
@@ -1120,17 +1133,15 @@ def register(route) -> None:
             raise HTTPError(422, "max_uses must be between 1 and 100")
 
         days = data.get("expires_in_days", 7)
-        if (
-            not isinstance(days, int)
-            or isinstance(days, bool)
-            or not 1 <= days <= 90
-        ):
+        if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 90:
             raise HTTPError(422, "expires_in_days must be between 1 and 90")
 
         token = secrets.token_urlsafe(32)
         expires_at = (
-            datetime.now(dt_timezone.utc) + timedelta(days=days)
-        ).isoformat(timespec="seconds").replace("+00:00", "Z")
+            (datetime.now(dt_timezone.utc) + timedelta(days=days))
+            .isoformat(timespec="seconds")
+            .replace("+00:00", "Z")
+        )
 
         with connection() as conn:
             if _require(conn, list_id, user["id"]) != "owner":

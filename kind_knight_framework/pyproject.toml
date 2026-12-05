@@ -1,0 +1,11 @@
+[project]
+name = "kind-knight-framework"
+version = "0.1.0"
+description = "A lightweight framework extracted from the Checklist web‑app, providing router, static serving, auth, rate limiting, and SQLite utilities."
+readme = "README.md"
+authors = [{name = "Your Name", email = "you@example.com"}]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# Add optional dependencies if needed

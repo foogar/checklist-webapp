@@ -220,7 +220,9 @@ def upsert_user(
             if row:
                 user_id = row[0]
                 if name:
-                    conn.execute("UPDATE users SET name = ? WHERE id = ?", (name, user_id))
+                    conn.execute(
+                        "UPDATE users SET name = ? WHERE id = ?", (name, user_id)
+                    )
                 if row[1] != email:
                     taken = conn.execute(
                         "SELECT 1 FROM users WHERE LOWER(email) = ? AND id != ?",
@@ -274,7 +276,9 @@ def _http_json(request: UrlRequest) -> dict[str, Any]:
             payload = json.loads(response.read().decode("utf-8"))
     except UrlError as exc:
         body = exc.read().decode("utf-8", "replace")
-        raise HTTPError(400, f"Google sign-in failed ({exc.code}): {body[:200]}") from None
+        raise HTTPError(
+            400, f"Google sign-in failed ({exc.code}): {body[:200]}"
+        ) from None
     except (OSError, ValueError) as exc:
         raise HTTPError(502, f"Could not reach Google: {exc}") from None
     if not isinstance(payload, dict):
@@ -379,7 +383,10 @@ async def exchange_code(request: Request) -> tuple[dict[str, Any], str]:
 
     userinfo_request = UrlRequest(
         USERINFO_ENDPOINT,
-        headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Accept": "application/json",
+        },
     )
     userinfo = await asyncio.to_thread(_http_json, userinfo_request)
 

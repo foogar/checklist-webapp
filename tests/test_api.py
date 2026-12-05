@@ -90,9 +90,7 @@ def create_user(email: str = "owner@test.local", name: str = "Owner") -> int:
 
 def session_cookie(user_id: int, csrf: str = "test-csrf", ttl: int = 3600) -> str:
     now = int(time.time())
-    return auth.sign_json(
-        {"uid": user_id, "csrf": csrf, "iat": now, "exp": now + ttl}
-    )
+    return auth.sign_json({"uid": user_id, "csrf": csrf, "iat": now, "exp": now + ttl})
 
 
 class ShellTests(unittest.TestCase):
@@ -196,7 +194,9 @@ class ShellTests(unittest.TestCase):
             client_host="127.0.0.1",
             scheme="http",
         )
-        response = main.error_response(request, main.HTTPError(400, "<script>alert(1)</script>"))
+        response = main.error_response(
+            request, main.HTTPError(400, "<script>alert(1)</script>")
+        )
         self.assertNotIn(b"<script>alert", response.body)
         self.assertIn(b"&lt;script&gt;", response.body)
 
@@ -281,7 +281,9 @@ class SessionTests(unittest.TestCase):
 
     def test_logout_clears_the_session(self):
         user_id = create_user()
-        self.client.cookies[settings.cookie_name] = session_cookie(user_id, csrf="abc123")
+        self.client.cookies[settings.cookie_name] = session_cookie(
+            user_id, csrf="abc123"
+        )
         response = self.client.post("/auth/logout", data={"csrf_token": "abc123"})
         self.assertEqual(response.status, 303)
         self.assertNotIn(settings.cookie_name, self.client.cookies)
@@ -289,7 +291,9 @@ class SessionTests(unittest.TestCase):
 
     def test_cross_origin_logout_is_refused(self):
         user_id = create_user()
-        self.client.cookies[settings.cookie_name] = session_cookie(user_id, csrf="abc123")
+        self.client.cookies[settings.cookie_name] = session_cookie(
+            user_id, csrf="abc123"
+        )
         response = self.client.post(
             "/auth/logout",
             data={"csrf_token": "abc123"},
@@ -299,7 +303,9 @@ class SessionTests(unittest.TestCase):
 
     def test_same_origin_logout_is_allowed(self):
         user_id = create_user()
-        self.client.cookies[settings.cookie_name] = session_cookie(user_id, csrf="abc123")
+        self.client.cookies[settings.cookie_name] = session_cookie(
+            user_id, csrf="abc123"
+        )
         response = self.client.post(
             "/auth/logout",
             data={"csrf_token": "abc123"},
@@ -315,7 +321,9 @@ class SessionTests(unittest.TestCase):
         response = self.client.get("/auth/dev-login?email=Dev@Example.com")
         self.assertEqual(response.status, 303)
         self.assertEqual(response.location, "/")
-        self.assertEqual(self.client.get("/api/me").json()["user"]["email"], "dev@example.com")
+        self.assertEqual(
+            self.client.get("/api/me").json()["user"]["email"], "dev@example.com"
+        )
 
 
 class LimitTests(unittest.TestCase):
@@ -396,9 +404,7 @@ class ListApiTests(unittest.TestCase):
     def test_unauthenticated_access_is_refused(self):
         anon = TestClient(main.app)
         self.assertEqual(anon.get("/api/lists").status, 401)
-        self.assertEqual(
-            anon.post("/api/lists", json_body={"title": "x"}).status, 401
-        )
+        self.assertEqual(anon.post("/api/lists", json_body={"title": "x"}).status, 401)
 
     def test_create_and_read_a_list(self):
         created = self.make_list("Groceries", resettable=True)
@@ -565,7 +571,8 @@ class ListApiTests(unittest.TestCase):
         )
         self.assertEqual(
             self.post(
-                f"/api/lists/{created['id']}/reorder", {"task_ids": [first["id"], first["id"]]}
+                f"/api/lists/{created['id']}/reorder",
+                {"task_ids": [first["id"], first["id"]]},
             ).status,
             422,
         )
@@ -619,9 +626,7 @@ class ListApiTests(unittest.TestCase):
             },
         )
         self.assertEqual(different.status, 201)
-        self.assertNotEqual(
-            different.json()["task"]["id"], first.json()["task"]["id"]
-        )
+        self.assertNotEqual(different.json()["task"]["id"], first.json()["task"]["id"])
 
     def test_idempotency_key_is_validated(self):
         created = self.make_list()
@@ -648,7 +653,9 @@ class ListApiTests(unittest.TestCase):
         )
         self.assertEqual(
             self.post(
-                f"/api/lists/{created['id']}/tasks", {"title": "nope"}, client=self.other
+                f"/api/lists/{created['id']}/tasks",
+                {"title": "nope"},
+                client=self.other,
             ).status,
             403,
         )
@@ -846,7 +853,10 @@ class SharingTests(unittest.TestCase):
         self.assertEqual(joined.location, f"/#/list/{created['id']}")
 
         listing = self.other.get("/api/lists").json()["lists"]
-        self.assertEqual([(entry["id"], entry["role"]) for entry in listing], [(created["id"], "editor")])
+        self.assertEqual(
+            [(entry["id"], entry["role"]) for entry in listing],
+            [(created["id"], "editor")],
+        )
 
         # A single-use link is spent.
         again = self.third.get(f"/join/{link['token']}")
@@ -910,7 +920,10 @@ class SharingTests(unittest.TestCase):
         self.assertEqual(joined.location, f"/#/list/{created['id']}")
 
         listing = anon.get("/api/lists").json()["lists"]
-        self.assertEqual([(entry["id"], entry["role"]) for entry in listing], [(created["id"], "editor")])
+        self.assertEqual(
+            [(entry["id"], entry["role"]) for entry in listing],
+            [(created["id"], "editor")],
+        )
 
     def test_link_validation(self):
         created = self.make_list()
@@ -935,7 +948,9 @@ class SharingTests(unittest.TestCase):
 
         removed = self.delete(f"/api/lists/{created['id']}/members/{self.other_id}")
         self.assertEqual(removed.status, 204)
-        self.assertEqual(self.other.get(f"/api/lists/{created['id']}/tasks").status, 404)
+        self.assertEqual(
+            self.other.get(f"/api/lists/{created['id']}/tasks").status, 404
+        )
 
         # The link is still active, but a removed person is blocked.
         self.assertEqual(self.other.get(f"/join/{link['token']}").status, 403)
@@ -1020,7 +1035,9 @@ class SharingTests(unittest.TestCase):
         )
         self.assertEqual(response.status, 200)
 
-        task = self.post(f"/api/lists/{created['id']}/tasks", {"title": "Milk"}).json()["task"]
+        task = self.post(f"/api/lists/{created['id']}/tasks", {"title": "Milk"}).json()[
+            "task"
+        ]
         self.patch(f"/api/tasks/{task['id']}", {"status": "completed"})
 
         with database.connection() as conn:
@@ -1059,13 +1076,12 @@ class SharingTests(unittest.TestCase):
         )
         self.assertEqual(
             self.patch(
-                f"/api/lists/{created['id']}", {"reset_hour": 8, "reset_tz": "not a zone!"}
+                f"/api/lists/{created['id']}",
+                {"reset_hour": 8, "reset_tz": "not a zone!"},
             ).status,
             422,
         )
-        cleared = self.patch(
-            f"/api/lists/{created['id']}", {"reset_hour": None}
-        )
+        cleared = self.patch(f"/api/lists/{created['id']}", {"reset_hour": None})
         self.assertEqual(cleared.status, 200)
         with database.connection() as conn:
             self.assertIsNone(
@@ -1078,7 +1094,9 @@ class SharingTests(unittest.TestCase):
 
     def test_export_and_import_round_trip(self):
         created = self.make_list("Groceries")
-        first = self.post(f"/api/lists/{created['id']}/tasks", {"title": "Milk"}).json()["task"]
+        first = self.post(
+            f"/api/lists/{created['id']}/tasks", {"title": "Milk"}
+        ).json()["task"]
         self.post(f"/api/lists/{created['id']}/tasks", {"title": "Bread"})
         self.patch(f"/api/tasks/{first['id']}", {"status": "completed"})
 
@@ -1087,7 +1105,9 @@ class SharingTests(unittest.TestCase):
         self.assertIn("attachment", exported.headers["content-disposition"])
         payload = exported.json()
         self.assertEqual(payload["format"], "checklist-v2")
-        self.assertEqual([task["title"] for task in payload["tasks"]], ["Milk", "Bread"])
+        self.assertEqual(
+            [task["title"] for task in payload["tasks"]], ["Milk", "Bread"]
+        )
 
         imported = self.client.post(
             "/api/import",
@@ -1168,7 +1188,9 @@ class CategoryBulkTests(unittest.TestCase):
         task = self.make_task(created["id"], "Milk", category="  Dairy  ")
         self.assertEqual(task["category"], "Dairy")
 
-        patched = self.patch(f"/api/tasks/{task['id']}", {"category": " Fruit   &  Veg "})
+        patched = self.patch(
+            f"/api/tasks/{task['id']}", {"category": " Fruit   &  Veg "}
+        )
         self.assertEqual(patched.status, 200)
         self.assertEqual(patched.json()["task"]["category"], "Fruit & Veg")
 
@@ -1194,7 +1216,9 @@ class CategoryBulkTests(unittest.TestCase):
 
     def test_bulk_category_and_status(self):
         created = self.make_list()
-        tasks = [self.make_task(created["id"], title) for title in ("Milk", "Bread", "Soap")]
+        tasks = [
+            self.make_task(created["id"], title) for title in ("Milk", "Bread", "Soap")
+        ]
         ids = [task["id"] for task in tasks]
         before = self.client.get(f"/api/lists/{created['id']}").json()["version"]
 
@@ -1203,7 +1227,9 @@ class CategoryBulkTests(unittest.TestCase):
             {"action": "category", "task_ids": ids, "category": "Dairy"},
         )
         self.assertEqual(response.status, 200)
-        self.assertEqual({task["category"] for task in response.json()["tasks"]}, {"Dairy"})
+        self.assertEqual(
+            {task["category"] for task in response.json()["tasks"]}, {"Dairy"}
+        )
         self.assertGreater(response.json()["version"], before)
 
         completed = self.post(
@@ -1211,7 +1237,9 @@ class CategoryBulkTests(unittest.TestCase):
             {"action": "status", "task_ids": ids, "status": "completed"},
         )
         self.assertEqual(completed.status, 200)
-        self.assertEqual({task["status"] for task in completed.json()["tasks"]}, {"completed"})
+        self.assertEqual(
+            {task["status"] for task in completed.json()["tasks"]}, {"completed"}
+        )
         self.assertEqual(
             {task["completed_by"] for task in completed.json()["tasks"]}, {self.uid}
         )
@@ -1252,7 +1280,12 @@ class CategoryBulkTests(unittest.TestCase):
         )
         self.assertEqual(restored.status, 200)
         self.assertEqual(
-            [task["title"] for task in self.client.get(f"/api/lists/{created['id']}/tasks").json()["tasks"]],
+            [
+                task["title"]
+                for task in self.client.get(f"/api/lists/{created['id']}/tasks").json()[
+                    "tasks"
+                ]
+            ],
             ["Milk"],
         )
 
@@ -1265,7 +1298,11 @@ class CategoryBulkTests(unittest.TestCase):
             {"action": "nope", "task_ids": [task["id"]]},
             {"action": "category", "task_ids": []},
             {"action": "category", "task_ids": [task["id"]]},
-            {"action": "category", "task_ids": [task["id"], task["id"]], "category": "x"},
+            {
+                "action": "category",
+                "task_ids": [task["id"], task["id"]],
+                "category": "x",
+            },
             {"action": "status", "task_ids": [task["id"]], "status": "nope"},
             {"action": "category", "task_ids": ["x"], "category": "x"},
         ):
@@ -1410,7 +1447,9 @@ class MigrationTests(unittest.TestCase):
             list_columns = {row[1] for row in conn.execute("PRAGMA table_info(lists)")}
             self.assertIn("version", list_columns)
 
-            share_columns = {row[1] for row in conn.execute("PRAGMA table_info(list_shares)")}
+            share_columns = {
+                row[1] for row in conn.execute("PRAGMA table_info(list_shares)")
+            }
             self.assertIn("role", share_columns)
 
             tables = {

@@ -13,7 +13,5 @@ def utcnow() -> str:
     interpret as local time, so rows are written from here instead.
     """
     return (
-        datetime.now(timezone.utc)
-        .isoformat(timespec="seconds")
-        .replace("+00:00", "Z")
+        datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     )

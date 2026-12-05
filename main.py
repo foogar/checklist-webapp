@@ -370,7 +370,9 @@ async def dispatch(request: Request) -> Response:
 
 def error_response(request: Request, error: HTTPError) -> Response:
     if request.path.startswith("/api/"):
-        return json_response({"detail": error.detail}, status=error.status, headers=error.headers)
+        return json_response(
+            {"detail": error.detail}, status=error.status, headers=error.headers
+        )
     # The detail can contain text from Google's error response, so it must be
     # escaped before it goes anywhere near HTML.
     detail = html_escape(error.detail)
@@ -415,7 +417,9 @@ async def read_body(receive: Callable[[], Awaitable[dict]]) -> bytes:
             return bytes(chunks)
 
 
-async def send_response(send: Callable[[dict], Awaitable[None]], response: Response) -> None:
+async def send_response(
+    send: Callable[[dict], Awaitable[None]], response: Response
+) -> None:
     headers = dict(response.headers)
     if (
         response.body
@@ -433,12 +437,18 @@ async def send_response(send: Callable[[dict], Awaitable[None]], response: Respo
     )
 
     await send(
-        {"type": "http.response.start", "status": response.status, "headers": raw_headers}
+        {
+            "type": "http.response.start",
+            "status": response.status,
+            "headers": raw_headers,
+        }
     )
     await send({"type": "http.response.body", "body": response.body})
 
 
-async def lifespan(receive: Callable[[], Awaitable[dict]], send: Callable[[dict], Awaitable[None]]) -> None:
+async def lifespan(
+    receive: Callable[[], Awaitable[dict]], send: Callable[[dict], Awaitable[None]]
+) -> None:
     while True:
         message = await receive()
         if message["type"] == "lifespan.startup":
@@ -454,7 +464,11 @@ async def lifespan(receive: Callable[[], Awaitable[dict]], send: Callable[[dict]
             return
 
 
-async def app(scope: dict, receive: Callable[[], Awaitable[dict]], send: Callable[[dict], Awaitable[None]]) -> None:
+async def app(
+    scope: dict,
+    receive: Callable[[], Awaitable[dict]],
+    send: Callable[[dict], Awaitable[None]],
+) -> None:
     if scope["type"] == "lifespan":
         await lifespan(receive, send)
         return
