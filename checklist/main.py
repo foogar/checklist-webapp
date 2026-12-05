@@ -27,7 +27,7 @@ from kind_knight_framework.logger import RequestLogger
 from . import auth as _auth_routes  # noqa: F401 - registers app auth routes
 from . import lists_api
 from . import pages as _page_routes  # noqa: F401 - registers app pages
-from . import APP_DIR
+from .config import settings_from_env
 from .schema import APP_MIGRATIONS
 
 lists_api.register(route)
@@ -123,7 +123,7 @@ def create_app(settings: Settings | None = None):
 
     global _OAUTH_INSTALLED
 
-    settings = settings or Settings.from_env(APP_DIR)
+    settings = settings or settings_from_env()
     app = make_app(
         settings,
         health=False,  # the app supplies the v2-compatible /health response

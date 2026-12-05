@@ -15,6 +15,17 @@ def _columns(path, table):
         conn.close()
 
 
+def test_empty_database_path_keeps_the_v2_filename(monkeypatch):
+    from checklist import APP_DIR
+    from checklist.config import settings_from_env
+
+    monkeypatch.setenv("DATABASE_PATH", "")
+    assert settings_from_env().database_path == APP_DIR / "checklist.db"
+
+    monkeypatch.delenv("DATABASE_PATH", raising=False)
+    assert settings_from_env().database_path == APP_DIR / "checklist.db"
+
+
 def test_fresh_database_reaches_app_schema(app_settings):
     from checklist.main import create_app
     from checklist.schema import APP_MIGRATIONS

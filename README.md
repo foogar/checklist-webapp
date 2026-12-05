@@ -103,7 +103,7 @@ reach.**
 | `SESSION_COOKIE_SECURE` | `0` | Set to `1` behind HTTPS; also enables HSTS |
 | `SESSION_COOKIE_NAME` | `__Host-kk_session` when secure | Override the cookie name |
 | `DEV_AUTH_ENABLED` | `0` | Enables `/auth/dev-login` |
-| `DATABASE_PATH` | `app.db` beside the code | SQLite file |
+| `DATABASE_PATH` | `checklist.db` beside the code | SQLite file |
 | `RATE_LIMIT_ENABLED` | `1` | Master switch |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` | `600` / `60` | General limit |
 | `RATE_LIMIT_AUTH_REQUESTS` / `RATE_LIMIT_AUTH_WINDOW` | `20` / `60` | `/auth/*` limit |
@@ -117,15 +117,27 @@ loopback and let the tunnel terminate TLS.
 A hardened unit file lives at `deploy/checklist.service`. It assumes:
 
 - the checkout is `/opt/checklist`,
-- the database is `/var/lib/checklist/checklist.db` (`DATABASE_PATH`),
-- the service runs as the `checklist` user.
+- the database is `/opt/checklist/checklist.db` (the default when
+  `DATABASE_PATH` is empty),
+- the service runs as the `checklist` user,
+- backups go to `/var/backups/checklist`.
+
+Create the runtime user and permissions before enabling the unit:
 
 ```bash
+sudo useradd --system --home /opt/checklist --shell /usr/sbin/nologin checklist
+sudo chgrp checklist /opt/checklist/.env
+sudo chmod 640 /opt/checklist/.env
+sudo chown checklist:checklist /opt/checklist/checklist.db*
+sudo install -d -o checklist -g checklist /var/backups/checklist
+
 sudo cp deploy/checklist.service /etc/systemd/system/
-sudo install -d -o checklist -g checklist /var/lib/checklist
 sudo systemctl daemon-reload
 sudo systemctl enable --now checklist
 ```
+
+The database lives inside the checkout for this deployment, so never run
+`git clean -xdf` there; it would delete the live database and its WAL files.
 
 Updating is one command, because migrations run at startup:
 
@@ -139,7 +151,7 @@ addresses rather than the tunnel's.
 ### Backups
 
 ```bash
-.venv/bin/python -m checklist backup --out "/var/lib/checklist/backup-$(date +%F).db"
+.venv/bin/python -m checklist backup --out "/var/backups/checklist/backup-$(date +%F).db"
 ```
 
 Uses SQLite's online backup API, so it is consistent while the app is running.
@@ -148,7 +160,7 @@ Uses SQLite's online backup API, so it is consistent while the app is running.
 Restore with the app stopped:
 
 ```bash
-.venv/bin/python -m checklist restore --from /var/lib/checklist/backup-2026-12-05.db
+.venv/bin/python -m checklist restore --from /var/backups/checklist/backup-2026-12-05.db
 ```
 
 ## How it works

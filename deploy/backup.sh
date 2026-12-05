@@ -5,6 +5,7 @@ set -eu
 cd /opt/checklist
 
 stamp="$(date +%F)"
-.venv/bin/python -m checklist backup --out "/var/lib/checklist/backup-${stamp}.db"
+mkdir -p /var/backups/checklist
+.venv/bin/python -m checklist backup --out "/var/backups/checklist/backup-${stamp}.db"
 
-find /var/lib/checklist -maxdepth 1 -name 'backup-*.db' -mtime +60 -delete
+find /var/backups/checklist -maxdepth 1 -name 'backup-*.db' -mtime +60 -delete

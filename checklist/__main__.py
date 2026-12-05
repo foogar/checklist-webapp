@@ -6,9 +6,9 @@ import argparse
 import sqlite3
 import sys
 
-from kind_knight_framework import Settings, database
+from kind_knight_framework import database
 
-from . import APP_DIR
+from .config import settings_from_env
 from .schema import APP_MIGRATIONS
 
 
@@ -41,7 +41,7 @@ def _restore(source_path: str, target_path: str) -> int:
 
 
 def main() -> int:
-    settings = Settings.from_env(APP_DIR)
+    settings = settings_from_env()
 
     parser = argparse.ArgumentParser(description="Collaborative Checklists")
     subparsers = parser.add_subparsers(dest="command")
