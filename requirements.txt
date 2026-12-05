@@ -1,5 +1,5 @@
-# The only declared dependency. Everything else — routing, sessions, OAuth,
-# templating, validation, the .env reader — is Python's standard library.
-#
-# Pinned because a deploy should not silently pick up a different HTTP parser.
+# Runtime dependencies. The checklist app and its pinned framework are pulled
+# from Git during pip install; uvicorn is pinned so a deploy cannot silently
+# change parser behaviour.
+kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a5
 uvicorn==0.44.0

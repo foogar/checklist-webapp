@@ -16,6 +16,8 @@ const THEME_KEY = "checklist-theme";
 const state = {
   user: null,
   csrf: "",
+  providers: [],
+  accounts: [],
   offline: !navigator.onLine,
   lists: [],
   activeId: null,
@@ -60,6 +62,7 @@ const dom = {
   newListForm: document.getElementById("form-new-list"),
   confirmDialog: document.getElementById("dlg-confirm"),
   shareDialog: document.getElementById("dlg-share"),
+  accountDialog: document.getElementById("dlg-account"),
   settingsDialog: document.getElementById("dlg-settings"),
   inviteForm: document.getElementById("form-invite"),
   settingsForm: document.getElementById("form-settings"),
@@ -70,7 +73,6 @@ const dom = {
 };
 
 const templates = {
-  signedOut: document.getElementById("tpl-signed-out"),
   signedIn: document.getElementById("tpl-signed-in"),
   welcome: document.getElementById("tpl-welcome"),
   overview: document.getElementById("tpl-overview"),
@@ -404,14 +406,148 @@ function renderAuth() {
     const fragment = clone(templates.signedIn);
     fill(fragment, "name", state.user.name || state.user.email);
     fill(fragment, "csrf", state.csrf);
+    const account = fragment.querySelector('[data-action="account"]');
+    if (account) account.addEventListener("click", openAccountDialog);
     dom.authSlot.append(fragment);
   } else {
-    dom.authSlot.append(clone(templates.signedOut));
+    const providers = orderedProviders();
+    const link = document.createElement("a");
+    link.className = "button button-primary";
+    link.href = providers.length
+      ? `/auth/${providers[0]}/login`
+      : "/auth/login";
+    link.textContent = "Sign in";
+    dom.authSlot.append(link);
   }
 }
 
+const PROVIDER_ORDER = ["google", "github", "facebook", "azure"];
+
+function orderedProviders() {
+  const known = PROVIDER_ORDER.filter((name) => state.providers.includes(name));
+  const other = state.providers.filter((name) => !PROVIDER_ORDER.includes(name));
+  return [...known, ...other];
+}
+
+const PROVIDER_LABELS = {
+  google: "Google",
+  github: "GitHub",
+  facebook: "Facebook",
+  azure: "Microsoft",
+};
+
+function providerButtons() {
+  const providers = orderedProviders();
+  if (!providers.length) {
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent = "Sign-in is not configured yet.";
+    return [note];
+  }
+  return providers.map((name) => {
+    const link = document.createElement("a");
+    link.className = "button button-primary";
+    link.href = `/auth/${name}/login`;
+    link.textContent = `Sign in with ${PROVIDER_LABELS[name] || name}`;
+    return link;
+  });
+}
+
 function renderWelcome() {
-  dom.main.replaceChildren(clone(templates.welcome));
+  const fragment = clone(templates.welcome);
+  const slot = fragment.querySelector('[data-slot="providers"]');
+  if (slot) slot.replaceChildren(...providerButtons());
+  dom.main.replaceChildren(fragment);
+}
+
+function openAccountDialog() {
+  renderAccount();
+  dom.accountDialog.showModal();
+}
+
+function renderAccount() {
+  const dialog = dom.accountDialog;
+  fill(dialog, "email", state.user.email || state.user.name || "");
+  for (const input of dialog.querySelectorAll('[data-field="csrf"]')) {
+    input.value = state.csrf;
+  }
+  const slot = dialog.querySelector('[data-slot="accounts"]');
+  if (slot) slot.replaceChildren(...accountRows());
+}
+
+function accountRows() {
+  const linked = new Map(state.accounts.map((account) => [account.provider, account]));
+  const names = [
+    ...new Set([
+      ...orderedProviders(),
+      ...state.accounts.map((account) => account.provider),
+    ]),
+  ];
+  if (!names.length) {
+    const empty = document.createElement("li");
+    empty.className = "muted";
+    empty.textContent = "No sign-in methods are configured.";
+    return [empty];
+  }
+
+  return names.map((name) => {
+    const item = document.createElement("li");
+    item.className = "account-row";
+
+    const info = document.createElement("div");
+    info.className = "account-info";
+    const title = document.createElement("span");
+    title.className = "account-provider";
+    title.textContent = PROVIDER_LABELS[name] || name;
+    info.append(title);
+
+    const account = linked.get(name);
+    if (account) {
+      const detail = document.createElement("span");
+      detail.className = "muted";
+      detail.textContent = account.email || "Connected";
+      info.append(detail);
+    }
+    item.append(info);
+
+    if (account) {
+      if (state.accounts.length <= 1) {
+        const note = document.createElement("span");
+        note.className = "muted";
+        note.textContent = "Last sign-in method";
+        item.append(note);
+      } else {
+        item.append(unlinkForm(name));
+      }
+    } else {
+      const link = document.createElement("a");
+      link.className = "button button-ghost";
+      link.href = `/auth/${name}/login?link=1`;
+      link.textContent = "Connect";
+      item.append(link);
+    }
+    return item;
+  });
+}
+
+function unlinkForm(provider) {
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = `/auth/unlink/${provider}`;
+  form.className = "logout-form";
+
+  const csrf = document.createElement("input");
+  csrf.type = "hidden";
+  csrf.name = "csrf";
+  csrf.value = state.csrf;
+
+  const button = document.createElement("button");
+  button.type = "submit";
+  button.className = "button button-danger";
+  button.textContent = "Disconnect";
+
+  form.append(csrf, button);
+  return form;
 }
 
 function renderOverview() {
@@ -2515,6 +2651,18 @@ async function loadMe() {
   const data = await apiJson("/api/me");
   state.user = data.user || null;
   state.csrf = data.csrf || "";
+  state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
+}
+
+async function loadProviders() {
+  try {
+    const data = await apiJson("/auth/providers");
+    state.providers = Array.isArray(data.providers) ? data.providers : [];
+  } catch (error) {
+    // Offline or the endpoint is unavailable; renderAuth falls back to a
+    // single compatible link.
+    state.providers = [];
+  }
 }
 
 async function boot() {
@@ -2532,6 +2680,7 @@ async function boot() {
   } catch (error) {
     // Offline on first load: show the welcome screen and the banner.
   }
+  await loadProviders();
   render();
 
   if (state.user) {

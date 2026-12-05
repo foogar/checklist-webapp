@@ -3,5 +3,6 @@ Description=Back up Collaborative Checklists
 
 [Service]
 Type=oneshot
-User=checklist
+User=root
+WorkingDirectory=/opt/checklist
 ExecStart=/opt/checklist/deploy/backup.sh

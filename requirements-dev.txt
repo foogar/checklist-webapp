@@ -1,0 +1,4 @@
+# Development-only test tooling. Keep this out of requirements.txt so the
+# production image stays small.
+pytest>=8
+pytest-asyncio>=0.23

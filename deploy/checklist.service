@@ -5,10 +5,13 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=checklist
+# The live host currently runs the service as root from /opt/checklist/venv.
+# To drop privileges later, create the checklist user and chown the database
+# and .env before changing this.
+User=root
 WorkingDirectory=/opt/checklist
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/checklist/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --proxy-headers
+ExecStart=/opt/checklist/venv/bin/uvicorn checklist.main:app --host 127.0.0.1 --port 8000 --proxy-headers
 Restart=always
 RestartSec=2
 
@@ -19,7 +22,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/var/lib/checklist
+ReadWritePaths=/opt/checklist
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

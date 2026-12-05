@@ -1,0 +1,172 @@
+"""Shell, security header, PWA and auth-flow tests for the v3 skeleton."""
+
+from __future__ import annotations
+
+
+def test_shell_has_versioned_assets_and_security_headers(client):
+    response = client.get("/")
+
+    assert response.status == 200
+    assert "app.css?v=" in response.text
+    assert "app.js?v=" in response.text
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert response.headers["x-dns-prefetch-control"] == "off"
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+    assert (
+        "require-trusted-types-for 'script'"
+        in response.headers["content-security-policy"]
+    )
+    assert "strict-transport-security" not in response.headers
+
+
+def test_hsts_only_when_proxied_as_https(client):
+    response = client.get("/", headers={"x-forwarded-proto": "https"})
+
+    assert response.status == 200
+    assert (
+        response.headers["strict-transport-security"]
+        == "max-age=31536000; includeSubDomains"
+    )
+
+
+def test_health_matches_v2_contract(client):
+    response = client.get("/health")
+
+    assert response.status == 200
+    assert response.json() == {"status": "ok", "database": "ok"}
+
+
+def test_html_and_api_errors_are_rendered_separately(client):
+    page = client.get("/missing")
+    assert page.status == 404
+    assert page.headers["content-type"].startswith("text/html")
+    assert "Not found" in page.text
+    assert response_has_csp(page)
+
+    api = client.get("/api/missing")
+    assert api.status == 404
+    assert api.headers["content-type"].startswith("application/json")
+    assert api.json() == {"detail": "Not found"}
+    assert api.headers["cache-control"] == "no-store"
+
+
+def response_has_csp(response) -> bool:
+    return "content-security-policy" in response.headers
+
+
+def test_pwa_assets_and_cache_rules(client):
+    manifest = client.get("/manifest.json")
+    assert manifest.status == 200
+    assert manifest.headers["cache-control"] == "no-cache"
+    assert manifest.json()["start_url"] == "/"
+
+    worker = client.get("/sw.js")
+    assert worker.status == 200
+    assert worker.headers["service-worker-allowed"] == "/"
+    assert worker.headers["cache-control"] == "no-cache"
+
+    offline = client.get("/offline.html")
+    assert offline.status == 200
+    assert offline.headers["cache-control"] == "no-cache"
+
+    robots = client.get("/robots.txt")
+    assert robots.status == 200
+    assert "Disallow: /" in robots.text
+
+
+def test_static_assets_keep_long_lived_cache(client):
+    response = client.get("/static/app.css")
+
+    assert response.status == 200
+    assert "max-age=86400" in response.headers["cache-control"]
+    assert response.headers["etag"].startswith('"')
+
+
+def test_shell_builds_sign_in_buttons_from_the_provider_list(client):
+    shell = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'data-slot="providers"' in shell
+    assert '"/auth/providers"' in script
+    assert 'id="dlg-account"' in shell
+    assert 'action="/auth/logout-all"' in shell
+
+
+def test_accounts_payload_unlink_guard_and_sign_out_everywhere(client):
+    from kind_knight_framework import database
+    from kind_knight_framework.auth.providers import OAuthIdentity
+
+    client.get("/auth/dev-login?email=test@example.com")
+    me = client.get("/api/me").json()
+    uid = me["user"]["id"]
+
+    database.link_account(
+        uid,
+        OAuthIdentity(
+            provider="google",
+            subject="google-test",
+            email="test@example.com",
+            email_verified=True,
+        ),
+    )
+
+    me = client.get("/api/me").json()
+    assert me["accounts"] == [
+        {
+            "provider": "google",
+            "email": "test@example.com",
+            "email_verified": True,
+        }
+    ]
+
+    # The only linked method cannot be removed.
+    assert client.post("/auth/unlink/google", data={"csrf": me["csrf"]}).status == 400
+
+    logout_all = client.post("/auth/logout-all", data={"csrf": me["csrf"]})
+    assert logout_all.status == 303
+    assert client.get("/api/me").json()["user"] is None
+
+
+def test_configured_providers_only_and_facebook_stays_disabled(client):
+    providers = client.get("/auth/providers").json()["providers"]
+
+    assert "google" in providers
+    assert "github" in providers
+    assert "facebook" not in providers
+    assert client.get("/auth/facebook/login").status == 404
+
+
+def test_v2_auth_aliases_still_redirect(client):
+    login = client.get("/auth/login?next=/join/abc")
+    assert login.status == 302
+    assert login.location == "/auth/google/login?next=%2Fjoin%2Fabc"
+
+    callback = client.get("/auth/callback?code=abc&state=def")
+    assert callback.status == 302
+    assert callback.location == "/auth/google/callback?code=abc&state=def"
+
+
+def test_dev_login_session_and_logout(client):
+    login = client.get("/auth/dev-login?email=Test@Example.com&next=/join/abc")
+    assert login.status == 302
+    assert login.location == "/join/abc"
+
+    me = client.get("/api/me").json()
+    assert me["user"]["email"] == "test@example.com"
+    assert me["csrf"]
+
+    logout = client.post("/auth/logout", data={"csrf": me["csrf"]})
+    assert logout.status == 303
+    assert client.get("/api/me").json()["user"] is None
+
+
+def test_logout_rejects_a_bad_csrf_token(client):
+    client.get("/auth/dev-login?email=test@example.com")
+
+    response = client.post("/auth/logout", data={"csrf": "wrong"})
+
+    assert response.status == 403
+    assert client.get("/api/me").json()["user"]["email"] == "test@example.com"
