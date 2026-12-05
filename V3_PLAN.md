@@ -158,10 +158,23 @@ against v2's "only uvicorn" rule. The alternative is to keep the v2 stdlib
 OAuth flow and use only the framework core, but we would lose multi-provider
 sign-in and account linking for little gain.
 
-Before v3 ships, tag the framework (0.3.0) with the changes above and pin that
-tag. Deploying from Git requires the LXC to reach GitHub during
-`pip install -r requirements.txt`; if that is undesirable, build a wheel and
-vendor it under `deploy/`.
+Deploy from the pinned Git tag; the LXC pulls both repositories during
+`pip install -r requirements.txt`. Pin the final `v0.3.0` once app integration is
+verified. If the server later loses GitHub access, build a wheel as a fallback,
+but that is not the default.
+
+## Testing
+
+Move the app suite to **pytest** and `pytest-asyncio`. Keep the existing ASGI
+test client as a fixture, port the 85 v2 checks, and add:
+
+- v2→v3 migration against a real database fixture
+- framework integration: security headers, error pages, OAuth `next`, CSRF
+  origin checks
+- multi-provider sign-in and logout-all
+- PWA/service worker and offline queue behavior
+
+Runtime dependencies stay separate from the dev-only pytest packages.
 
 ## Data migration
 
@@ -189,44 +202,41 @@ migration test against a real v2 database fixture.
 
 ## Auth and accounts
 
-- Sign-in becomes `/auth/google/login`; keep `/auth/callback` as an alias that
-  sets `provider="google"` and calls the framework callback, so the existing
-  Google Cloud redirect URI keeps working. Add `/auth/google/callback` to the
-  console only if we prefer the new URL.
+- Add `https://checklist.foogar.com/auth/google/callback` to the Google Cloud
+  console and use the framework's `/auth/google/callback` directly. Keep
+  `/auth/callback` as a short-lived alias if we want in-flight or bookmarked
+  logins to survive the cutover; remove it after the first release.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are already read as fallbacks by
   the framework; migrate the `.env` names to `OAUTH_GOOGLE_*` for clarity.
 - Reimplement `/auth/dev-login` app-side, gated by `DEV_AUTH_ENABLED`, including
   `next` support.
-- Add `next` support to the framework OAuth flow (short-lived HttpOnly cookie,
-  local-path validation, cleared after callback) for invite links.
+- `next` is implemented in the framework for invite links (`/join/<token>`).
 - Google's verified email auto-links to the existing user, so v2 users land on
   the same account. `google_sub` is migrated automatically.
-- Preserve the v2 cookie name via a new `SESSION_COOKIE_NAME` setting and keep
-  `SESSION_SECRET`, so existing signed cookies remain valid. If the cookie name
-  changes, users sign in once — acceptable, but avoid it if the framework change
-  is cheap.
-- `/auth/logout-all` gives us "sign out everywhere" through the epoch. The
-  account UI can expose it later.
-- Optional: enable `sessions.install(app)` for per-device session rows and an
-  active-devices list. Not required for parity; adds DB writes.
-- Optional: use `/auth/providers` to show Google and GitHub buttons. Account
-  linking is already handled by the framework.
+- Accept one sign-out at cutover and use a clean session cookie name; test the
+  migration and the sign-in flow against a production DB copy first.
+- **Multi-provider sign-in is in v3.0:** Google plus GitHub, rendered from
+  `/auth/providers`, with account linking and a linked-accounts section.
+- **Sign out everywhere is in v3.0:** expose `/auth/logout-all` in the account
+  UI.
+- Defer server-side sessions/active-devices and email invites; link invites
+  already cover sharing.
 
 ## Live updates
 
-Port the existing polling first; it is proven and works offline. The framework
-adds WebSockets, which are a good v3.1 feature:
+**v3.0 keeps the existing polling.** It is proven, works with the offline queue,
+and avoids a second connection lifecycle on phones and through Cloudflare
+Tunnel. The framework's WebSockets are a good v3.1 experiment once parity is
+stable and we can compare battery/latency on real devices.
+
+If we add WebSockets later:
 
 - `/api/lists/{id}/ws`, session-authenticated, list-access checked.
 - Broadcast a version change after mutations; clients fetch state only when the
   version differs.
 - Presence becomes connection-based (join/leave) instead of a TTL map.
 - Reconnect with backoff; fall back to polling when the socket is unavailable.
-- Requires one uvicorn worker; Cloudflare Tunnel supports WebSockets, but this
-  needs a real-device check before relying on it.
-
-Recommendation: do the port with polling, then decide on WebSockets with a
-working baseline.
+- Requires one uvicorn worker; test on a real phone before relying on it.
 
 ## Suggested v3 features that use the framework
 
@@ -261,11 +271,12 @@ working baseline.
 ## Milestones
 
 1. **Framework 0.3** — done at `v0.3.0a3`; 58 framework tests pass.
-2. **v3 skeleton** — app package, Settings/validation, `make_app`, shell,
-   manifest, service worker, static, health, logging, security headers, HTML
-   errors. Port the shell/PWA tests.
+2. **v3 skeleton** — app package with pytest scaffolding, Settings/validation,
+   `make_app`, shell, manifest, service worker, static, health, logging,
+   security headers, HTML errors. Port the shell/PWA tests.
 3. **Data and auth** — framework users/OAuth, app migrations, v2→v3 migration
-   test, dev login, session compatibility, backup/restore CLI.
+   test, dev login, Google + GitHub sign-in, account linking, sign-out-everywhere,
+   backup/restore CLI.
 4. **Core app** — lists, tasks, categories, bulk actions, reset, export/import,
    ported API tests.
 5. **Sharing and live state** — invite links, roles, blocks, members, state
@@ -276,34 +287,32 @@ working baseline.
 ## Risks
 
 - The app-level cache headers and asset-versioned shell must still be ported.
+- Add the new Google redirect URI before the cutover.
 - One sign-out at cutover is accepted because the session cookie name changes;
   test the migration and sign-in flow against a production DB copy.
 - The framework's user rebuild changes `users.email` to nullable and moves
   `google_sub`; test against a copy of the production DB before deploying.
-- `httpx` is a new runtime dependency if we use framework OAuth.
+- `httpx` is an accepted new runtime dependency through the OAuth extra.
 - The framework's global route registry means tests must clear it between cases.
-- WebSockets add connection lifecycle and reconnect complexity; do not combine
-  them with the initial port.
+- WebSockets are deferred; do not combine them with the initial port.
 - A framework upgrade changes both repos; pin a tag and keep the framework
   tests green.
 
-## Decisions and open questions
+## Decisions
 
-Settled:
-
-- **OAuth dependency** — use `kind-knight-framework[oauth]` (`httpx`).
+- **OAuth dependency** — `kind-knight-framework[oauth]` (`httpx`).
 - **Framework changes** — landed at `v0.3.0a3`.
+- **Google redirect URI** — add
+  `https://checklist.foogar.com/auth/google/callback` and use the framework
+  callback; keep the old alias only during cutover.
 - **Session cutover** — accept one sign-out with the new cookie name; test the
   migration and sign-in flow on a production DB copy before cutover.
-
-Open:
-
-1. **Live updates:** keep polling for v3 parity (recommended) and add
-   WebSockets later, or make WebSockets part of the initial v3?
-2. **Optional features:** revive email invites, enable server-side sessions, or
-   keep v3 focused on parity plus multi-provider sign-in?
-3. **Deployment install:** pinned Git tag (recommended) versus a vendored wheel
-   if the LXC may not reach GitHub during deploy.
+- **Live updates** — polling for v3.0; WebSockets are a post-parity experiment.
+- **Tests** — pytest + pytest-asyncio.
+- **Deployment** — pull both the app and the pinned framework tag from GitHub.
+- **Optional features** — multi-provider sign-in (Google + GitHub), account
+  linking and sign-out-everywhere are in v3.0; server-side sessions, active
+  devices and email invites are deferred.
 
 ## Cutover and rollback
 
