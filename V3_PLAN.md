@@ -330,9 +330,11 @@ milestones and can be prepared in parallel:
    reorder, export/import and idempotency are ported and covered by pytest.
 5. **Sharing and live state** — done. Invite links, roles, blocks, members,
    activity, state/ETag, presence, polling and the offline queue are ported.
-6. **Hardening and cutover** — in progress. Remaining: port the rest of the v2
-   edge-case tests, CSP/PWA/Lighthouse checks, cross-device checks, docs,
-   backup, deploy and rollback.
+6. **Hardening and cutover** — in progress. The README now covers v3 setup,
+   providers, deployment, backups, migration and layout, and the edge-case
+   suite covers validation, invite limits, role changes, blocks and scheduled
+   reset. Remaining: CSP/PWA/Lighthouse checks, cross-device checks, the live
+   cutover and a proven rollback.
    backup, deploy, rollback.
 
 ## Risks

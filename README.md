@@ -3,9 +3,10 @@
 A self-hosted checklist app for a household. Lists are shared, changes appear
 live, and the app still opens when the connection is down.
 
-It runs on Python and **one** third-party package: `uvicorn`. Routing, sessions,
-Google sign-in, validation, templates and the `.env` reader are all standard
-library. The frontend is hand-written CSS and JavaScript with no build step.
+The app runs on [Kind Knight Framework](https://github.com/foogar/kind-knight-framework).
+The framework supplies routing, sessions, OAuth, rate limiting, static files,
+security headers and SQLite helpers; this repository contains only checklist
+behaviour and the hand-written frontend.
 
 ## Features
 
@@ -27,7 +28,9 @@ library. The frontend is hand-written CSS and JavaScript with no build step.
   exactly once when the connection returns.
 - **Undo** for deleted items, singly or as a batch.
 - **Export and import** as JSON.
-- **Google sign-in**, dark mode, installable PWA with the existing app icon.
+- **Multiple sign-in providers** — Google and GitHub today, Facebook when its
+  credentials are enabled. Linked providers share one account.
+- **Sign out everywhere**, dark mode, installable PWA with the existing icon.
 
 ## Setup
 
@@ -41,13 +44,15 @@ cp .env.example .env
 
 Fill in `.env`:
 
-1. **Google OAuth** — create a Web application client in the Google Cloud
-   console. Add `PUBLIC_BASE_URL/auth/callback` as an authorised redirect URI.
-   Put the client id and secret in `GOOGLE_CLIENT_ID` and
-   `GOOGLE_CLIENT_SECRET`.
-2. **`PUBLIC_BASE_URL`** — the URL you actually visit, with no trailing slash.
-   This builds the redirect URI, so it must match Google exactly.
-3. **`SESSION_SECRET`** — generate one:
+1. **`PUBLIC_BASE_URL`** — the URL you actually visit, with no trailing slash.
+   This builds the OAuth redirect URIs, so it must match the provider console.
+2. **Google** — create a Web application client in the Google Cloud console and
+   add `PUBLIC_BASE_URL/auth/google/callback`. Set
+   `OAUTH_GOOGLE_CLIENT_ID` and `OAUTH_GOOGLE_CLIENT_SECRET`.
+3. **GitHub** — create an OAuth App with
+   `PUBLIC_BASE_URL/auth/github/callback`. Set `OAUTH_GITHUB_CLIENT_ID`,
+   `OAUTH_GITHUB_CLIENT_SECRET` and `OAUTH_GITHUB_TRUST_EMAIL=1`.
+4. **`SESSION_SECRET`** — generate one:
    ```bash
    python -c "import secrets; print(secrets.token_urlsafe(48))"
    ```
@@ -56,13 +61,22 @@ Fill in `.env`:
 Run it:
 
 ```bash
-python main.py
-# or: uvicorn main:app --host 127.0.0.1 --port 8000
+python -m checklist
+# or: uvicorn checklist.main:app --host 127.0.0.1 --port 8000
 ```
 
 Then visit `http://127.0.0.1:8000`.
 
-### Testing without Google
+### Facebook
+
+The Facebook provider is implemented but disabled until both
+`OAUTH_FACEBOOK_CLIENT_ID` and `OAUTH_FACEBOOK_CLIENT_SECRET` are set. Add
+`PUBLIC_BASE_URL/auth/facebook/callback` to the Meta app and restart. Set
+`OAUTH_FACEBOOK_TRUST_EMAIL=1` only if a Facebook email should auto-link to an
+existing account. `OAUTH_FACEBOOK_API_VERSION` overrides the Graph API version
+when Meta retires the current default.
+
+### Testing without a provider
 
 Set `DEV_AUTH_ENABLED=1` and open:
 
@@ -79,17 +93,21 @@ reach.**
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PUBLIC_BASE_URL` | `http://localhost:8000` | Public URL, used for OAuth and invite links |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Google OAuth credentials |
+| `PUBLIC_BASE_URL` | — | Public URL, used for OAuth and invite links |
+| `OAUTH_GOOGLE_CLIENT_ID` / `_SECRET` | — | Google credentials |
+| `OAUTH_GITHUB_CLIENT_ID` / `_SECRET` | — | GitHub credentials |
+| `OAUTH_GITHUB_TRUST_EMAIL` | `0` | Auto-link GitHub's verified email |
+| `OAUTH_FACEBOOK_CLIENT_ID` / `_SECRET` | — | Enables Facebook when both are set |
+| `OAUTH_FACEBOOK_TRUST_EMAIL` | `0` | Trust Facebook email for auto-linking |
 | `SESSION_SECRET` | — | Required, at least 32 characters |
 | `SESSION_COOKIE_SECURE` | `0` | Set to `1` behind HTTPS; also enables HSTS |
-| `CSP_ENABLED` | `1` | Escape hatch for the Content-Security-Policy |
+| `SESSION_COOKIE_NAME` | `__Host-kk_session` when secure | Override the cookie name |
 | `DEV_AUTH_ENABLED` | `0` | Enables `/auth/dev-login` |
-| `DATABASE_PATH` | `checklist.db` beside the code | SQLite file |
+| `DATABASE_PATH` | `app.db` beside the code | SQLite file |
 | `RATE_LIMIT_ENABLED` | `1` | Master switch |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` | `600` / `60` | General limit |
 | `RATE_LIMIT_AUTH_REQUESTS` / `RATE_LIMIT_AUTH_WINDOW` | `20` / `60` | `/auth/*` limit |
-| `HOST` / `PORT` | `127.0.0.1` / `8000` | Bind address for `python main.py` |
+| `HOST` / `PORT` | `127.0.0.1` / `8000` | Bind address for `python -m checklist` |
 
 ## Deployment
 
@@ -109,7 +127,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now checklist
 ```
 
-Updating is still one command, because migrations run at startup:
+Updating is one command, because migrations run at startup:
 
 ```bash
 git pull origin main && sudo systemctl restart checklist
@@ -121,7 +139,7 @@ addresses rather than the tunnel's.
 ### Backups
 
 ```bash
-.venv/bin/python main.py backup --out /var/lib/checklist/backup-$(date +%F).db
+.venv/bin/python -m checklist backup --out "/var/lib/checklist/backup-$(date +%F).db"
 ```
 
 Uses SQLite's online backup API, so it is consistent while the app is running.
@@ -130,25 +148,27 @@ Uses SQLite's online backup API, so it is consistent while the app is running.
 Restore with the app stopped:
 
 ```bash
-.venv/bin/python main.py restore --from /var/lib/checklist/backup-2026-11-20.db
+.venv/bin/python -m checklist restore --from /var/lib/checklist/backup-2026-12-05.db
 ```
 
 ## How it works
 
 ```
-browser ── HTTP ── uvicorn ── main.py (ASGI app)
-                                ├─ auth.py             sessions, OAuth, CSRF
-                                ├─ lists_api.py        lists, tasks, sharing, sync
-                                ├─ ratelimit.py        sliding-window limits
-                                ├─ security_headers.py CSP and friends
-                                └─ database.py         SQLite + migrations
+browser ── HTTP ── uvicorn ── checklist.main:app
+                              ├─ kind_knight_framework  pipeline, sessions, OAuth
+                              ├─ checklist/pages.py     shell, PWA, health
+                              ├─ checklist/auth.py      current user, dev login
+                              ├─ checklist/lists_api.py lists, tasks, sharing, sync
+                              ├─ checklist/schema.py    app migrations above the framework
+                              └─ checklist/presence.py  in-memory "who is viewing"
 ```
 
-- **Sessions** are a signed cookie (HMAC-SHA256) holding a user id and a CSRF
-  token. Name and email are read from the database per request, so a rename or
-  a deleted account takes effect immediately.
-- **Google sign-in** uses the authorization-code flow with PKCE, then reads the
-  userinfo endpoint over TLS. No JWT verification, so no crypto code.
+- **Sessions** are a signed cookie (HMAC-SHA256) with a user id, CSRF token and
+  a session epoch. `POST /auth/logout-all` bumps the epoch, revoking every
+  device.
+- **OAuth** supports Google, GitHub and Facebook with PKCE where available.
+  Provider identities live in `oauth_accounts`; verified emails can link a new
+  provider to an existing account.
 - **Sync** is a version integer per list. `GET /api/lists/{id}/state?since=N`
   returns `304` when nothing changed. Polling runs only for shared lists, only
   while the tab is visible, and backs off when idle.
@@ -168,47 +188,58 @@ browser ── HTTP ── uvicorn ── main.py (ASGI app)
 - Invite tokens are hashed at rest and single-use by default.
 - The app sets HSTS (when secure), `X-Frame-Options: DENY`, `nosniff`, a
   referrer policy, and `Cache-Control: no-store` on API responses.
-- Error pages escape their detail text; OAuth errors carry text from Google.
+- Error pages escape their detail text; OAuth errors carry provider text.
 
 ## Tests
 
 ```bash
-python tests/test_api.py
-# or: python -m unittest discover -s tests -v
+.venv/bin/python -m pytest -q
 ```
 
-85 checks, standard library only. They run against a temporary database and
-cover authentication, access control, roles, blocks, invite links, scheduled
-resets, categories and bulk actions, idempotent retries, validation, and
-migrations from a v1 database.
+The pytest suite runs against a temporary database and covers the shell,
+security headers, sessions, provider discovery, account linking, lists, tasks,
+categories, bulk actions, reorder, reset, sharing, invites, blocks, state/ETag,
+presence, validation and migrations.
 
-## Upgrading from the FastAPI version
+To run the migration test against a real v2 backup:
 
-The schema migrates in place. Two things to know:
+```bash
+CHECKLIST_V2_DB=/path/to/backup.db .venv/bin/python -m pytest -q
+```
 
-1. **Pending email invites are not converted.** A token has no way to reach
-   someone who was invited by address. Re-share those lists with a link once.
-2. **Scheduled resets need time-zone data.** Linux has it. On Windows,
-   `pip install tzdata` in the virtualenv, or schedules will fall back to UTC.
+## Upgrading from v2
+
+The schema migrates in place: framework version 5 plus app migration 6.
+
+1. **Everyone signs in once.** The session cookie name changes.
+2. **Google identities move automatically** from `users.google_sub` to
+   `oauth_accounts`, preserving user ids.
+3. **The new Google redirect URI is** `PUBLIC_BASE_URL/auth/google/callback`.
+   The old `/auth/callback` path redirects during the cutover.
+4. **Scheduled resets need time-zone data.** Linux has it. On Windows,
+   `pip install tzdata` in the virtualenv, or schedules fall back to UTC.
+5. **Facebook stays off** until its credentials are configured.
 
 ## Project layout
 
 ```
-main.py               ASGI app, routes, static files, CLI
-auth.py               sessions, Google OAuth, CSRF
-lists_api.py          lists, tasks, sharing, sync, export/import
-database.py           schema and PRAGMA user_version migrations
-presence.py           in-memory "who is viewing"
-ratelimit.py          sliding-window limiter
-security_headers.py   CSP and response headers
-web.py                Request/Response primitives
-config.py             .env reader and settings
-util.py               UTC timestamps
+checklist/            the v3 application package
+  main.py             make_app wiring, security, errors, cache policy
+  pages.py            shell, manifest, service worker, health
+  auth.py             current user, dev login, v2 auth aliases
+  lists_api.py        lists, tasks, sharing, sync, export/import
+  schema.py           app-owned migrations above the framework
+  presence.py         in-memory "who is viewing"
 static/               shell, CSS, JS, service worker, icons
-tests/                stdlib unittest suite and a tiny ASGI client
+tests/                pytest suite
 deploy/               systemd units
-PLAN.md               the rebuild plan and design notes
+V3_PLAN.md            the rebuild plan and cutover notes
 ```
+
+The v2 modules (`main.py`, `auth.py`, `database.py`, `lists_api.py`,
+`security_headers.py`, `web.py`, `config.py`, `ratelimit.py`, `util.py`,
+`presence.py`) remain on the branch as the reference implementation while v3 is
+completed, and are removed at cutover.
 
 ## Licence
 
