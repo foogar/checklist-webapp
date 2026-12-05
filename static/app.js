@@ -16,6 +16,7 @@ const THEME_KEY = "checklist-theme";
 const state = {
   user: null,
   csrf: "",
+  providers: [],
   offline: !navigator.onLine,
   lists: [],
   activeId: null,
@@ -70,7 +71,6 @@ const dom = {
 };
 
 const templates = {
-  signedOut: document.getElementById("tpl-signed-out"),
   signedIn: document.getElementById("tpl-signed-in"),
   welcome: document.getElementById("tpl-welcome"),
   overview: document.getElementById("tpl-overview"),
@@ -406,12 +406,54 @@ function renderAuth() {
     fill(fragment, "csrf", state.csrf);
     dom.authSlot.append(fragment);
   } else {
-    dom.authSlot.append(clone(templates.signedOut));
+    const providers = orderedProviders();
+    const link = document.createElement("a");
+    link.className = "button button-primary";
+    link.href = providers.length
+      ? `/auth/${providers[0]}/login`
+      : "/auth/login";
+    link.textContent = "Sign in";
+    dom.authSlot.append(link);
   }
 }
 
+const PROVIDER_ORDER = ["google", "github", "facebook", "azure"];
+
+function orderedProviders() {
+  const known = PROVIDER_ORDER.filter((name) => state.providers.includes(name));
+  const other = state.providers.filter((name) => !PROVIDER_ORDER.includes(name));
+  return [...known, ...other];
+}
+
+const PROVIDER_LABELS = {
+  google: "Google",
+  github: "GitHub",
+  facebook: "Facebook",
+  azure: "Microsoft",
+};
+
+function providerButtons() {
+  const providers = orderedProviders();
+  if (!providers.length) {
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent = "Sign-in is not configured yet.";
+    return [note];
+  }
+  return providers.map((name) => {
+    const link = document.createElement("a");
+    link.className = "button button-primary";
+    link.href = `/auth/${name}/login`;
+    link.textContent = `Sign in with ${PROVIDER_LABELS[name] || name}`;
+    return link;
+  });
+}
+
 function renderWelcome() {
-  dom.main.replaceChildren(clone(templates.welcome));
+  const fragment = clone(templates.welcome);
+  const slot = fragment.querySelector('[data-slot="providers"]');
+  if (slot) slot.replaceChildren(...providerButtons());
+  dom.main.replaceChildren(fragment);
 }
 
 function renderOverview() {
@@ -2517,6 +2559,17 @@ async function loadMe() {
   state.csrf = data.csrf || "";
 }
 
+async function loadProviders() {
+  try {
+    const data = await apiJson("/auth/providers");
+    state.providers = Array.isArray(data.providers) ? data.providers : [];
+  } catch (error) {
+    // Offline or the endpoint is unavailable; renderAuth falls back to a
+    // single compatible link.
+    state.providers = [];
+  }
+}
+
 async function boot() {
   state.clientId = loadClientId();
   state.queue = loadQueue();
@@ -2532,6 +2585,7 @@ async function boot() {
   } catch (error) {
     // Offline on first load: show the welcome screen and the banner.
   }
+  await loadProviders();
   render();
 
   if (state.user) {

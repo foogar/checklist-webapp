@@ -201,7 +201,9 @@ key exactly once and never moves the version backwards.
 
 Every step must be idempotent (`_add_column` checks, `CREATE TABLE IF NOT
 EXISTS`) so it works on both a fresh v3 database and a real v2 database. The
-skeleton now lands this as migration `6`; add the v2-database fixture test next.
+synthetic v2 fixture and an optional real-backup test both pass; the production
+copy migrated with users, lists and tasks preserved and all Google identities
+moved to `oauth_accounts`.
 
 ## Auth and accounts
 
@@ -321,9 +323,12 @@ milestones and can be prepared in parallel:
    app migration `6`, shell/PWA routes, health, logging, security headers,
    HTML errors and the v2 auth aliases are in place and covered by the first
    pytest suite. Remaining: port the rest of the shell/PWA checks.
-3. **Data and auth** — framework users/OAuth, app migrations, v2→v3 migration
-   test, dev login, Google + GitHub live, Facebook wired but disabled until
-   configured, account linking, sign-out-everywhere, backup/restore CLI.
+3. **Data and auth** — in progress. Framework users/OAuth and app migration 6
+   are done, and the migration passed against the production backup (users,
+   lists and tasks preserved, Google identities moved). Google + GitHub sign-in
+   is wired with provider buttons; Facebook stays disabled until configured.
+   Remaining: account-linking/settings UI, sign-out-everywhere UI and the full
+   auth test port.
 4. **Core app** — lists, tasks, categories, bulk actions, reset, export/import,
    ported API tests.
 5. **Sharing and live state** — invite links, roles, blocks, members, state

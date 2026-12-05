@@ -175,10 +175,6 @@
 
   <input type="file" id="import-file" accept="application/json,.json" hidden>
 
-  <template id="tpl-signed-out">
-    <a class="button button-primary" href="/auth/login">Sign in</a>
-  </template>
-
   <template id="tpl-signed-in">
     <span class="user-name" data-field="name"></span>
     <form method="post" action="/auth/logout" class="logout-form">
@@ -191,7 +187,9 @@
     <section class="welcome">
       <h1>Collaborative Checklists</h1>
       <p>Create, share, and tick off lists with the people you live with.</p>
-      <a class="button button-primary" href="/auth/login">Sign in with Google</a>
+      <div class="provider-buttons" data-slot="providers">
+        <a class="button button-primary" href="/auth/login">Sign in</a>
+      </div>
     </section>
   </template>
 

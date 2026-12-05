@@ -85,6 +85,14 @@ def test_static_assets_keep_long_lived_cache(client):
     assert response.headers["etag"].startswith('"')
 
 
+def test_shell_builds_sign_in_buttons_from_the_provider_list(client):
+    shell = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'data-slot="providers"' in shell
+    assert '"/auth/providers"' in script
+
+
 def test_configured_providers_only_and_facebook_stays_disabled(client):
     providers = client.get("/auth/providers").json()["providers"]
 
