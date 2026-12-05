@@ -139,14 +139,13 @@ def test_configured_providers_only_and_facebook_stays_disabled(client):
     assert client.get("/auth/facebook/login").status == 404
 
 
-def test_v2_auth_aliases_still_redirect(client):
+def test_v2_login_alias_still_redirects(client):
     login = client.get("/auth/login?next=/join/abc")
     assert login.status == 302
     assert login.location == "/auth/google/login?next=%2Fjoin%2Fabc"
 
-    callback = client.get("/auth/callback?code=abc&state=def")
-    assert callback.status == 302
-    assert callback.location == "/auth/google/callback?code=abc&state=def"
+    # The v2 callback alias was removed after cutover.
+    assert client.get("/auth/callback?code=abc&state=def").status == 404
 
 
 def test_dev_login_session_and_logout(client):

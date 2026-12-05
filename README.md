@@ -223,8 +223,7 @@ The schema migrates in place: framework version 5 plus app migration 6.
 1. **Everyone signs in once.** The session cookie name changes.
 2. **Google identities move automatically** from `users.google_sub` to
    `oauth_accounts`, preserving user ids.
-3. **The new Google redirect URI is** `PUBLIC_BASE_URL/auth/google/callback`.
-   The old `/auth/callback` path redirects during the cutover.
+3. **The Google redirect URI is** `PUBLIC_BASE_URL/auth/google/callback`.
 4. **Scheduled resets need time-zone data.** Linux has it. On Windows,
    `pip install tzdata` in the virtualenv, or schedules fall back to UTC.
 5. **Facebook stays off** until its credentials are configured.
@@ -235,7 +234,7 @@ The schema migrates in place: framework version 5 plus app migration 6.
 checklist/            the v3 application package
   main.py             make_app wiring, security, errors, cache policy
   pages.py            shell, manifest, service worker, health
-  auth.py             current user, dev login, v2 auth aliases
+  auth.py             current user, dev login, legacy login alias
   lists_api.py        lists, tasks, sharing, sync, export/import
   schema.py           app-owned migrations above the framework
   presence.py         in-memory "who is viewing"
@@ -245,10 +244,9 @@ deploy/               systemd units
 V3_PLAN.md            the rebuild plan and cutover notes
 ```
 
-The v2 modules (`main.py`, `auth.py`, `database.py`, `lists_api.py`,
-`security_headers.py`, `web.py`, `config.py`, `ratelimit.py`, `util.py`,
-`presence.py`) remain on the branch as the reference implementation while v3 is
-completed, and are removed at cutover.
+The v2 implementation is still available on the `v2.1.0` tag (and the `v2`
+branch) for comparison or an emergency rollback. `main` contains only the v3
+package.
 
 ## Licence
 

@@ -39,9 +39,8 @@ for _name in (
 ):
     os.environ.pop(_name, None)
 
-# The v2 unittest suite still drives the old root modules; it is ported file by
-# file into pytest, so keep it out of collection until then.
-collect_ignore = ["test_api.py"]
+# The v2 unittest suite drove the old root modules; it was replaced by the
+# pytest suites here when the v2 code was removed at cutover.
 
 if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))

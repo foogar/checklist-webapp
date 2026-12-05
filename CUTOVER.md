@@ -1,6 +1,9 @@
 # v3 cutover and rollback
 
-This was dry-run locally against the 2026-12-05 production backup:
+Status: cut over on 2026-12-05. This file is kept as the record of how the
+switch was made and as the procedure for a rollback.
+
+The plan was dry-run locally against the 2026-12-05 production backup:
 
 - `/health` 200, shell and PWA assets 200 with CSP
 - dev login as `foogar@gmail.com`
@@ -8,6 +11,10 @@ This was dry-run locally against the 2026-12-05 production backup:
 - state endpoint returned version 253, 2 members and 20 activity rows
 - task create/delete round-tripped successfully
 - Google identity was present in `oauth_accounts`
+
+The pre-switch commands below ran while the checkout was still v2, which is why
+they use `venv/bin/python main.py`. That file no longer exists on `main`; a
+rollback checks out the `v2.1.0` tag first.
 
 ## Before touching production
 
@@ -105,9 +112,14 @@ curl -fsS http://127.0.0.1:8000/health
 
 ## Smoke test
 
+`curl` is not installed on the host, so use Python:
+
 ```bash
-curl -fsS http://127.0.0.1:8000/health
-curl -fsS http://127.0.0.1:8000/auth/providers
+venv/bin/python - <<'PY'
+import urllib.request
+for path in ("/health", "/auth/providers"):
+    print(path, urllib.request.urlopen("http://127.0.0.1:8000" + path).read().decode())
+PY
 ```
 
 Then in a private browser window:
@@ -124,26 +136,42 @@ Everyone signs in once because the session cookie name changed.
 ## Rollback
 
 v3 migration removes `users.google_sub`, so **v2 code cannot run against the
-migrated database**. A code rollback must restore the backup first.
+migrated database**. A rollback must restore the backup first. `main` now
+contains v3, so check out the `v2.1.0` tag rather than `main`.
 
 ```bash
-sudo systemctl stop checklist
-git checkout main
-venv/bin/python -m pip install -r requirements.txt
+cd /opt/checklist
+systemctl stop checklist
+
+# Restore the pre-v3 database and drop the v3 WAL sidecars.
 DB="$(grep -E '^DATABASE_PATH=' .env | cut -d= -f2-)"
 cp "/var/backups/checklist/backup-final-v2-<stamp>.db" "$DB"
-sudo sed -i 's#venv/bin/uvicorn checklist.main:app#venv/bin/uvicorn main:app#' \
+rm -f "$DB-wal" "$DB-shm"
+
+# v2 has no framework dependency; it only needs uvicorn.
+git checkout v2.1.0
+venv/bin/python -m pip install -r requirements.txt
+
+sed -i 's#venv/bin/uvicorn checklist.main:app#venv/bin/uvicorn main:app#' \
   /etc/systemd/system/checklist.service
-sudo systemctl daemon-reload
-sudo systemctl start checklist
-sudo systemctl status checklist --no-pager
+systemctl daemon-reload
+systemctl start checklist
+systemctl status checklist --no-pager
 ```
+
+If `.env` was moved to the `OAUTH_GOOGLE_*` names, add the v2
+`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` back for the rollback. v2 also
+expects the old `PUBLIC_BASE_URL/auth/callback` redirect URI, so re-add that in
+the Google console until v3 is restored. Everyone signs in once because the
+cookie name changes back.
 
 Confirm the old site loads and sign-in works before closing the incident.
 
 ## After the cutover
 
-- Merge `v3` into `main` and tag `v3.0.0`.
-- Pin framework `v0.3.0` (done; the app depends on the stable tag).
-- Remove the v2 root modules and the old Google `/auth/callback` alias.
+- Merged `v3` into `main`; `v3.0.2` is the current release and pins the
+  framework.
+- Pinned framework `v0.3.0` (done; the app depends on the stable tag).
+- Removed the v2 root modules, the skipped v2 test suite and the old Google
+  `/auth/callback` alias.
 - Keep the pre-cutover backup until at least one weekly backup has rotated.

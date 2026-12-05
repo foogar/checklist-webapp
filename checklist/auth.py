@@ -99,19 +99,6 @@ async def legacy_login(request: Request) -> Response:
     return redirect(target, status=302)
 
 
-@route("GET", r"/auth/callback")
-async def legacy_callback(request: Request) -> Response:
-    """Keep an in-flight v2 Google callback working during the cutover."""
-
-    query = urlencode(
-        [(name, value) for name, values in request.query.items() for value in values]
-    )
-    target = "/auth/google/callback"
-    if query:
-        target += "?" + query
-    return redirect(target, status=302)
-
-
 @route("GET", r"/auth/dev-login")
 async def dev_login(request: Request) -> Response:
     """Sign in as any address, only while ``DEV_AUTH_ENABLED`` is on."""

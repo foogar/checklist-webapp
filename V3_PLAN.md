@@ -207,9 +207,8 @@ moved to `oauth_accounts`.
 ## Auth and accounts
 
 - Add `https://checklist.foogar.com/auth/google/callback` to the Google Cloud
-  console and use the framework's `/auth/google/callback` directly. Keep
-  `/auth/callback` as a short-lived alias if we want in-flight or bookmarked
-  logins to survive the cutover; remove it after the first release.
+  console and use the framework's `/auth/google/callback` directly. The
+  `/auth/callback` alias was kept through the cutover and then removed.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are already read as fallbacks by
   the framework; migrate the `.env` names to `OAUTH_GOOGLE_*` for clarity.
 - Reimplement `/auth/dev-login` app-side, gated by `DEV_AUTH_ENABLED`, including
@@ -317,10 +316,10 @@ milestones and can be prepared in parallel:
 
 ## Milestones
 
-1. **Framework 0.3** — done at `v0.3.0a5`; 61 framework tests pass.
+1. **Framework 0.3** — done at `v0.3.0`; 61 framework tests pass.
 2. **v3 skeleton** — done. Package, pytest scaffolding, `make_app`, app
    migration `6`, shell/PWA routes, health, logging, security headers, HTML
-   errors, v2 auth aliases and the first shell/PWA tests are in place.
+   errors, the v2 login alias and the first shell/PWA tests are in place.
 3. **Data and auth** — done. Framework users/OAuth and app migration 6 pass
    against a synthetic v2 database and the production backup. Google + GitHub
    sign-in, provider buttons, account linking, disconnect and sign-out-everywhere
@@ -333,32 +332,29 @@ milestones and can be prepared in parallel:
    deployment, backups, migration and layout; the edge-case suite covers
    validation, invite limits, role changes, blocks and scheduled reset. The
    production database migrated from schema 4 to 6, and v3 is serving
-   `checklist.foogar.com` with Google and GitHub sign-in.
-   backup, deploy, rollback.
+   `checklist.foogar.com` with Google and GitHub sign-in. The v2 code, its
+   skipped unittest suite and the old `/auth/callback` alias were removed
+   afterwards, leaving the v2.1.0 tag for rollback.
 
 ## Risks
 
-- The app-level cache headers and asset-versioned shell must still be ported.
-- Add the new Google redirect URI before the cutover.
-- One sign-out at cutover is accepted because the session cookie name changes;
-  test the migration and sign-in flow against a production DB copy.
-- The framework's user rebuild changes `users.email` to nullable and moves
-  `google_sub`; test against a copy of the production DB before deploying.
 - `httpx` is an accepted new runtime dependency through the OAuth extra.
 - The framework's global route registry means tests must clear it between cases.
 - WebSockets are deferred; do not combine them with the initial port.
 - A framework upgrade changes both repos; pin a tag and keep the framework
   tests green.
+- The service runs as root and listens on `0.0.0.0` with
+  `--forwarded-allow-ips *`; tighten both when the proxy layout allows it.
+- Facebook remains disabled until its Meta app and credentials are ready.
 
 ## Decisions
 
 - **OAuth dependency** — `kind-knight-framework[oauth]` (`httpx`).
-- **Framework changes** — landed at `v0.3.0a5`.
-- **Google redirect URI** — add
-  `https://checklist.foogar.com/auth/google/callback` and use the framework
-  callback; keep the old alias only during cutover.
-- **Session cutover** — accept one sign-out with the new cookie name; test the
-  migration and sign-in flow on a production DB copy before cutover.
+- **Framework changes** — landed in the `0.3.0` line.
+- **Google redirect URI** — `https://checklist.foogar.com/auth/google/callback`;
+  the old `/auth/callback` alias was removed after cutover.
+- **Session cutover** — one sign-out was accepted with the new cookie name;
+  the migration and sign-in flow were tested on a production DB copy first.
 - **Live updates** — polling for v3.0; WebSockets are a post-parity experiment.
 - **Tests** — pytest + pytest-asyncio.
 - **Deployment** — pull both the app and the pinned framework tag from GitHub.

@@ -5,19 +5,19 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# The live host currently runs the service as root from /opt/checklist/venv.
-# To drop privileges later, create the checklist user and chown the database
-# and .env before changing this.
+# The live host runs the service as root from /opt/checklist/venv and listens on
+# 0.0.0.0 because the proxy/tunnel is not on loopback. Move to 127.0.0.1 and a
+# dedicated user once every hop is local.
 User=root
 WorkingDirectory=/opt/checklist
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/checklist/venv/bin/uvicorn checklist.main:app --host 127.0.0.1 --port 8000 --proxy-headers
+ExecStart=/opt/checklist/venv/bin/uvicorn checklist.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips *
 Restart=always
 RestartSec=2
 
-# The checkout is read-only to the service. The database lives in
-# /var/lib/checklist (set DATABASE_PATH accordingly) because ProtectSystem
-# would otherwise refuse the write.
+# The database lives inside the checkout (DATABASE_PATH in .env), so the unit
+# must keep /opt/checklist writable. Never run `git clean -xdf` there; it would
+# delete the live database and its WAL sidecars.
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
