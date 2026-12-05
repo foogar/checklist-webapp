@@ -61,7 +61,7 @@ This was dry-run locally against the 2026-12-05 production backup:
    venv/bin/python -c "import kind_knight_framework as k; print(k.__version__)"
    ```
 
-   Expect `0.3.0a5`.
+   Expect `0.3.0`.
 
 5. **Dry-run the migration on a copy.**
 
@@ -144,6 +144,6 @@ Confirm the old site loads and sign-in works before closing the incident.
 ## After the cutover
 
 - Merge `v3` into `main` and tag `v3.0.0`.
-- Pin framework `v0.3.0` once app integration is stable.
+- Pin framework `v0.3.0` (done; the app depends on the stable tag).
 - Remove the v2 root modules and the old Google `/auth/callback` alias.
 - Keep the pre-cutover backup until at least one weekly backup has rotated.

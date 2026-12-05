@@ -147,12 +147,11 @@ Recommendation: install the framework from a pinned Git tag, with the OAuth
 extra:
 
 ```
-kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a5
+kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0
 uvicorn==0.44.0
 ```
 
-`v0.3.0a5` is the current pre-release; pin the final `v0.3.0` once app
-integration is verified.
+`v0.3.0` is the stable release; the app pins it.
 
 This adds `httpx` and its small dependency set. That is the main trade-off
 against v2's "only uvicorn" rule. The alternative is to keep the v2 stdlib
@@ -286,7 +285,7 @@ If we add WebSockets later:
    `v19.0` was removed by Meta on 21 May 2026.
 9. Facebook email trust - `OAUTH_FACEBOOK_TRUST_EMAIL=1` now marks the email
    verified for linking; off by default.
-10. Release tags - `v0.3.0a5`; cut the final `v0.3.0` after app integration.
+10. Release tags - `v0.3.0` released after the app cutover verified it.
 
 ## Pre-flight checklist
 
