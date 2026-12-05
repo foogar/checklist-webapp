@@ -218,11 +218,14 @@ migration test against a real v2 database fixture.
   migration and the sign-in flow against a production DB copy first.
 - **Multi-provider sign-in is in v3.0:** Google, GitHub and Facebook, rendered
   from `/auth/providers`, with account linking and a linked-accounts section.
-  Facebook needs `OAUTH_FACEBOOK_CLIENT_ID` / `OAUTH_FACEBOOK_CLIENT_SECRET`
-  and `https://checklist.foogar.com/auth/facebook/callback` in its app config.
-  This app opts into `OAUTH_FACEBOOK_TRUST_EMAIL=1`, so a Facebook email is
-  treated as trusted for auto-linking. Facebook may still omit an email; in
-  that case it creates a separate account and can be linked later.
+  Facebook support ships in the code but stays **disabled** until both
+  `OAUTH_FACEBOOK_CLIENT_ID` and `OAUTH_FACEBOOK_CLIENT_SECRET` are set: the
+  framework omits unconfigured providers from `/auth/providers`, so no button
+  renders, and `/auth/facebook/login` returns 404. Enabling it later needs only
+  the credentials and `https://checklist.foogar.com/auth/facebook/callback` in
+  the Meta app, plus `OAUTH_FACEBOOK_TRUST_EMAIL=1` if its email should
+  auto-link. Facebook may still omit an email; in that case it creates a
+  separate account and can be linked later.
 - **Sign out everywhere is in v3.0:** expose `/auth/logout-all` in the account
   UI.
 - Defer server-side sessions/active-devices and email invites; link invites
@@ -291,10 +294,11 @@ milestones and can be prepared in parallel:
   - Google: add `https://checklist.foogar.com/auth/google/callback`.
   - GitHub: create an OAuth app with
     `https://checklist.foogar.com/auth/github/callback`.
-  - Facebook: create an app with Facebook Login and
-    `https://checklist.foogar.com/auth/facebook/callback`, then switch it Live.
-    Depending on Meta's current requirements, that may need a privacy-policy URL
-    and business verification.
+  - Facebook: optional and **deferred**. Create the app and add
+    `https://checklist.foogar.com/auth/facebook/callback` when convenient;
+    leaving `OAUTH_FACEBOOK_CLIENT_ID` / `OAUTH_FACEBOOK_CLIENT_SECRET` unset
+    keeps it disabled, with no code change or deploy needed later. Going Live
+    may need a privacy-policy URL and business verification.
 - **Production secret** (cutover): confirm `SESSION_SECRET` is at least 32
   characters. Rotating it at cutover is harmless because the cookie name
   changes and everyone signs in once.
@@ -311,8 +315,8 @@ milestones and can be prepared in parallel:
    `make_app`, shell, manifest, service worker, static, health, logging,
    security headers, HTML errors. Port the shell/PWA tests.
 3. **Data and auth** — framework users/OAuth, app migrations, v2→v3 migration
-   test, dev login, Google + GitHub + Facebook sign-in, account linking,
-   sign-out-everywhere, backup/restore CLI.
+   test, dev login, Google + GitHub live, Facebook wired but disabled until
+   configured, account linking, sign-out-everywhere, backup/restore CLI.
 4. **Core app** — lists, tasks, categories, bulk actions, reset, export/import,
    ported API tests.
 5. **Sharing and live state** — invite links, roles, blocks, members, state
@@ -346,8 +350,9 @@ milestones and can be prepared in parallel:
 - **Live updates** — polling for v3.0; WebSockets are a post-parity experiment.
 - **Tests** — pytest + pytest-asyncio.
 - **Deployment** — pull both the app and the pinned framework tag from GitHub.
-- **Optional features** — multi-provider sign-in (Google + GitHub + Facebook),
-  account linking and sign-out-everywhere are in v3.0; server-side sessions,
+- **Optional features** — Google + GitHub sign-in is live in v3.0; Facebook is
+  implemented but stays disabled until its app credentials are configured.
+  Account linking and sign-out-everywhere are in v3.0; server-side sessions,
   active devices and email invites are deferred.
 
 ## Cutover and rollback
