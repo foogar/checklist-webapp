@@ -8,7 +8,7 @@ Type=simple
 User=checklist
 WorkingDirectory=/opt/checklist
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/checklist/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --proxy-headers
+ExecStart=/opt/checklist/.venv/bin/uvicorn checklist.main:app --host 127.0.0.1 --port 8000 --proxy-headers
 Restart=always
 RestartSec=2
 

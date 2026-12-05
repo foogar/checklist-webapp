@@ -188,18 +188,20 @@ Framework `init_db()`:
 - creates the old checklist tables if absent
 - sets `PRAGMA user_version=5`
 
-App migration (new `checklist/schema.py`) runs after that, tracked in an
-`app_migrations` table so it does not fight the framework's `user_version`:
+App migrations (`checklist/schema.py`) run immediately after the framework
+creates its base schema, using the same `PRAGMA user_version` counter at key `6`.
+They must not use their own migration table; the framework already runs each
+key exactly once and never moves the version backwards.
 
 1. `lists`: `version`, `updated_at`, `reset_hour`, `reset_tz`, `next_reset_at`
 2. `tasks`: `category`, `completed_at`, `completed_by`, `updated_at`, `deleted_at`
 3. `list_shares`: `role`, `joined_at`, `via_token_id`
 4. `invite_tokens`, `list_blocks`, `activity`, `idempotency`
-5. indexes
+5. indexes and position/updated_at backfills
 
 Every step must be idempotent (`_add_column` checks, `CREATE TABLE IF NOT
-EXISTS`) so it works on both a fresh v3 database and a real v2 database. Add a
-migration test against a real v2 database fixture.
+EXISTS`) so it works on both a fresh v3 database and a real v2 database. The
+skeleton now lands this as migration `6`; add the v2-database fixture test next.
 
 ## Auth and accounts
 
@@ -213,7 +215,9 @@ migration test against a real v2 database fixture.
   `next` support.
 - `next` is implemented in the framework for invite links (`/join/<token>`).
 - Google's verified email auto-links to the existing user, so v2 users land on
-  the same account. `google_sub` is migrated automatically.
+  the same account. `google_sub` is migrated automatically. GitHub is configured
+  with `OAUTH_GITHUB_TRUST_EMAIL=1` for the same behaviour with its verified
+  primary email.
 - Accept one sign-out at cutover and use a clean session cookie name; test the
   migration and the sign-in flow against a production DB copy first.
 - **Multi-provider sign-in is in v3.0:** Google, GitHub and Facebook, rendered
@@ -293,7 +297,9 @@ milestones and can be prepared in parallel:
 - **OAuth applications** (milestone 3):
   - Google: add `https://checklist.foogar.com/auth/google/callback`.
   - GitHub: create an OAuth app with
-    `https://checklist.foogar.com/auth/github/callback`.
+    `https://checklist.foogar.com/auth/github/callback` and set
+    `OAUTH_GITHUB_TRUST_EMAIL=1`, so a verified GitHub email auto-links to the
+    existing account.
   - Facebook: optional and **deferred**. Create the app and add
     `https://checklist.foogar.com/auth/facebook/callback` when convenient;
     leaving `OAUTH_FACEBOOK_CLIENT_ID` / `OAUTH_FACEBOOK_CLIENT_SECRET` unset
@@ -311,9 +317,10 @@ milestones and can be prepared in parallel:
 ## Milestones
 
 1. **Framework 0.3** — done at `v0.3.0a5`; 61 framework tests pass.
-2. **v3 skeleton** — app package with pytest scaffolding, Settings/validation,
-   `make_app`, shell, manifest, service worker, static, health, logging,
-   security headers, HTML errors. Port the shell/PWA tests.
+2. **v3 skeleton** — in progress. Package, pytest scaffolding, `make_app`,
+   app migration `6`, shell/PWA routes, health, logging, security headers,
+   HTML errors and the v2 auth aliases are in place and covered by the first
+   pytest suite. Remaining: port the rest of the shell/PWA checks.
 3. **Data and auth** — framework users/OAuth, app migrations, v2→v3 migration
    test, dev login, Google + GitHub live, Facebook wired but disabled until
    configured, account linking, sign-out-everywhere, backup/restore CLI.
