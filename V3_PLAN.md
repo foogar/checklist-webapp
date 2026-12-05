@@ -2,8 +2,9 @@
 
 Status: **draft for review** (v3 branch)
 
-Baseline: `v2.1.0` at `bed88bf`
-Framework reviewed: `kind-knight-framework` commit `b33cc00` (tag `v0.3.0a4`)
+Baseline: live v2.1.0 behaviour at `f6cbadb` (the `v2.1.0` tag is `bed88bf`;
+the newer commits are formatting and README only)
+Framework reviewed: `kind-knight-framework` commit `3e120a7` (tag `v0.3.0a5`)
 
 ## Goal
 
@@ -50,7 +51,7 @@ column into `oauth_accounts`. That makes the v2 → v3 data path much easier.
 
 ## Framework coverage
 
-The generic framework gaps have been implemented in `v0.3.0a4`:
+The generic framework gaps have been implemented in `v0.3.0a5`:
 
 1. **Security headers** — baseline headers, HTTPS-only HSTS, configurable CSP,
    COOP/CORP, nonce/report-only, and body-read errors (`413`).
@@ -146,11 +147,11 @@ Recommendation: install the framework from a pinned Git tag, with the OAuth
 extra:
 
 ```
-kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a4
+kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a5
 uvicorn==0.44.0
 ```
 
-`v0.3.0a4` is the current pre-release; pin the final `v0.3.0` once app
+`v0.3.0a5` is the current pre-release; pin the final `v0.3.0` once app
 integration is verified.
 
 This adds `httpx` and its small dependency set. That is the main trade-off
@@ -259,7 +260,7 @@ If we add WebSockets later:
 7. **Request logging and health DB check** — operational improvements for free.
 8. **Server-side sessions** — later, if we want an active-devices list.
 
-## Framework changes — completed in `v0.3.0a4`
+## Framework changes — completed in `v0.3.0a5`
 
 1. **Security headers** — baseline headers, HTTPS-only HSTS, configurable CSP,
    COOP/CORP, nonce/report-only, and body-read errors (`413`).
@@ -271,13 +272,41 @@ If we add WebSockets later:
 6. `Origin` / `Sec-Fetch-Site` validation in `require_csrf`, with
    `allowed_origins` for credentialed CORS.
 7. Production `SESSION_SECRET` — 32+ characters, known placeholders rejected.
-8. Release tags - `v0.3.0a4`; cut the final `v0.3.0` after app integration.
+8. Facebook Graph API version - endpoints are built from a supported version
+   (`v27.0` by default), overridable with `OAUTH_FACEBOOK_API_VERSION`;
+   `v19.0` was removed by Meta on 21 May 2026.
 9. Facebook email trust - `OAUTH_FACEBOOK_TRUST_EMAIL=1` now marks the email
    verified for linking; off by default.
+10. Release tags - `v0.3.0a5`; cut the final `v0.3.0` after app integration.
+
+## Pre-flight checklist
+
+Skeleton work can start now. These items are needed before the marked
+milestones and can be prepared in parallel:
+
+- **Production DB copy** (milestone 3): take it with the v2 backup CLI and keep
+  it out of the repo. A local v2 database at schema 4 can act as the first
+  migration fixture, but the cutover test must use the copy.
+- **OAuth applications** (milestone 3):
+  - Google: add `https://checklist.foogar.com/auth/google/callback`.
+  - GitHub: create an OAuth app with
+    `https://checklist.foogar.com/auth/github/callback`.
+  - Facebook: create an app with Facebook Login and
+    `https://checklist.foogar.com/auth/facebook/callback`, then switch it Live.
+    Depending on Meta's current requirements, that may need a privacy-policy URL
+    and business verification.
+- **Production secret** (cutover): confirm `SESSION_SECRET` is at least 32
+  characters. Rotating it at cutover is harmless because the cookie name
+  changes and everyone signs in once.
+- **Server** (milestone 6): Python 3.11+, `git` available to the deploy user's
+  pip, and `WorkingDirectory=/opt/checklist` so the `.env` reader works before
+  the framework builds its settings.
+- **Baseline tidy** (optional): fast-forward local `main` to `origin/main` and
+  tag `v2.1.1` there, so the live baseline is unambiguous. v3 is unaffected.
 
 ## Milestones
 
-1. **Framework 0.3** — done at `v0.3.0a4`; 59 framework tests pass.
+1. **Framework 0.3** — done at `v0.3.0a5`; 61 framework tests pass.
 2. **v3 skeleton** — app package with pytest scaffolding, Settings/validation,
    `make_app`, shell, manifest, service worker, static, health, logging,
    security headers, HTML errors. Port the shell/PWA tests.
@@ -308,7 +337,7 @@ If we add WebSockets later:
 ## Decisions
 
 - **OAuth dependency** — `kind-knight-framework[oauth]` (`httpx`).
-- **Framework changes** — landed at `v0.3.0a4`.
+- **Framework changes** — landed at `v0.3.0a5`.
 - **Google redirect URI** — add
   `https://checklist.foogar.com/auth/google/callback` and use the framework
   callback; keep the old alias only during cutover.
