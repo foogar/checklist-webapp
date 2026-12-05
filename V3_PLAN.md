@@ -3,7 +3,7 @@
 Status: **draft for review** (v3 branch)
 
 Baseline: `v2.1.0` at `bed88bf`
-Framework reviewed: `kind-knight-framework` commit `8b0e0c7` (tag `v0.3.0a2`)
+Framework reviewed: `kind-knight-framework` commit `8b9aead` (tag `v0.3.0a3`)
 
 ## Goal
 
@@ -48,36 +48,26 @@ column into `oauth_accounts`. That makes the v2 → v3 data path much easier.
 - Backup/restore CLI.
 - Checklist-specific HTML error page and asset-versioned shell.
 
-## Gaps to close before cutover
+## Framework coverage
 
-These are verified absences in the framework, not assumptions:
+The generic framework gaps have been implemented in `v0.3.0a3`:
 
-1. **Security headers.** Implemented and verified in framework `v0.3.0a2`:
-   baseline headers, HTTPS-only HSTS, configurable CSP/report-only/nonce,
-   COOP/CORP, a disable switch, and coverage for body-read errors (`413`).
-   The app still owns `Cache-Control` (`no-store` for `/api/`, `no-cache` for
-   the shell, long-lived for hashed assets).
-2. **HTML error pages.** `App` catches every `HTTPError` and returns JSON.
-   Browser navigations need the v2 HTML error page; API calls still need JSON.
-   The framework needs an error-handler hook rather than a catch-all route.
-3. **App migration ownership.** The framework owns `PRAGMA user_version` and
-   sets it to 5. The app still needs migrations for categories, roles, reset
-   scheduling, invites, blocks, activity and idempotency. Two migration owners
-   cannot share `user_version`.
-4. **OAuth return-to.** The framework always redirects to `/` after login. The
-   checklist app needs `next` so an invite link survives sign-in.
-5. **Secret validation.** The framework only rejects an empty secret. v2 also
-   rejects placeholders and requires at least 32 characters. Keep that rule.
-6. **Cookie name.** The framework hard-codes `__Host-kk_session`. We should make
-   the name configurable so the checklist can keep its own name (and optionally
-   keep existing sessions through the cutover).
-7. **CSRF origin checks.** `require_csrf` verifies the token but not the
-   `Origin` or `Sec-Fetch-Site` headers. v2 checks both on every write, and that
-   should move into the framework (or an app wrapper) for v3.
-8. **Asset versioning.** Assets can be cached forever once the shell injects
-   content hashes into their URLs. The framework's static helper does not know
-   about the shell, so the shell renderer stays app-side; no framework change is
-   required.
+1. **Security headers** — baseline headers, HTTPS-only HSTS, configurable CSP,
+   COOP/CORP, nonce/report-only, and body-read errors (`413`).
+2. **HTML error pages** — `make_app(error_handler=...)`, including unhandled 500s
+   and a JSON fallback if the handler fails.
+3. **App migrations** — `make_app(migrations={...})` / `init_db(extra_migrations=...)`
+   above the framework schema; the version never moves backwards.
+4. **OAuth return-to** — signed, short-lived `next` cookie with local-path
+   validation.
+5. **Secret validation** — production secrets must be 32+ characters and cannot
+   be known placeholders; dev mode remains permissive.
+6. **Cookie name** — `SESSION_COOKIE_NAME`, with `__Host-` and delimiter checks.
+7. **CSRF origin checks** — `Origin` / `Sec-Fetch-Site` in `require_csrf`, with
+   `allowed_origins` for credentialed CORS clients.
+8. **Asset versioning and `Cache-Control`** — stay app-side: the shell injects
+   hashes, and the app sets `no-store` for `/api/`, `no-cache` for the shell, and
+   long-lived caching for hashed assets.
 
 ### Checklist security configuration
 
@@ -156,12 +146,12 @@ Recommendation: install the framework from a pinned Git tag, with the OAuth
 extra:
 
 ```
-kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a2
+kind-knight-framework[oauth] @ git+https://github.com/foogar/kind-knight-framework@v0.3.0a3
 uvicorn==0.44.0
 ```
 
-`v0.3.0a2` is the current pre-release with security headers and the `413` fix;
-pin the final `v0.3.0` once the remaining framework work lands.
+`v0.3.0a3` is the current pre-release; pin the final `v0.3.0` once app
+integration is verified.
 
 This adds `httpx` and its small dependency set. That is the main trade-off
 against v2's "only uvicorn" rule. The alternative is to keep the v2 stdlib
@@ -254,27 +244,23 @@ working baseline.
 7. **Request logging and health DB check** — operational improvements for free.
 8. **Server-side sessions** — later, if we want an active-devices list.
 
-## Framework v0.3 changes (recommended)
+## Framework changes — completed in `v0.3.0a3`
 
-Do these in the framework repo, tag 0.3.0, then pin it in v3:
-
-1. **Security headers** — done in `v0.3.0a2`, including the body-read error path.
-2. `App(error_handler=...)`: let the app render HTML errors for pages and JSON
-   for API paths.
-3. Migration hook: either an `extra_migrations` parameter on `init_db()` or a
-   documented app-owned migration table pattern.
-4. OAuth `next` support.
-5. `SESSION_COOKIE_NAME` setting (and preserve `__Host-` rules).
-6. `Origin` / `Sec-Fetch-Site` validation alongside CSRF.
-7. Secret validation: minimum length and known-placeholder rejection.
-8. Optional: tag releases and publish a wheel or PyPI package for reproducible
-   deploys.
+1. **Security headers** — baseline headers, HTTPS-only HSTS, configurable CSP,
+   COOP/CORP, nonce/report-only, and body-read errors (`413`).
+2. `App(error_handler=...)` — HTML/API error rendering, including 500s.
+3. `make_app(migrations={...})` / `init_db(extra_migrations=...)` — app-owned
+   numbered migrations above the framework schema.
+4. OAuth `next` — signed, short-lived, local-path-only return-to.
+5. `SESSION_COOKIE_NAME` — configurable, with `__Host-` and delimiter checks.
+6. `Origin` / `Sec-Fetch-Site` validation in `require_csrf`, with
+   `allowed_origins` for credentialed CORS.
+7. Production `SESSION_SECRET` — 32+ characters, known placeholders rejected.
+8. Release tags — `v0.3.0a3`; cut the final `v0.3.0` after app integration.
 
 ## Milestones
 
-1. **Framework 0.3** — security headers (done in `v0.3.0a2`), error hook,
-   migrations, OAuth next, cookie name, CSRF origin checks, secret validation;
-   tag and test.
+1. **Framework 0.3** — done at `v0.3.0a3`; 58 framework tests pass.
 2. **v3 skeleton** — app package, Settings/validation, `make_app`, shell,
    manifest, service worker, static, health, logging, security headers, HTML
    errors. Port the shell/PWA tests.
@@ -289,8 +275,9 @@ Do these in the framework repo, tag 0.3.0, then pin it in v3:
 
 ## Risks
 
-- HTML error pages, the CSRF origin check, and the app-level cache headers must
-  be in place before any public cutover.
+- The app-level cache headers and asset-versioned shell must still be ported.
+- One sign-out at cutover is accepted because the session cookie name changes;
+  test the migration and sign-in flow against a production DB copy.
 - The framework's user rebuild changes `users.email` to nullable and moves
   `google_sub`; test against a copy of the production DB before deploying.
 - `httpx` is a new runtime dependency if we use framework OAuth.
@@ -300,19 +287,23 @@ Do these in the framework repo, tag 0.3.0, then pin it in v3:
 - A framework upgrade changes both repos; pin a tag and keep the framework
   tests green.
 
-## Open decisions
+## Decisions and open questions
 
-1. **OAuth dependency:** accept `httpx` via `kind-knight-framework[oauth]`
-   (recommended), or keep the stdlib OAuth flow and use only framework core?
-2. **Framework changes:** make the v0.3 changes upstream and tag them
-   (recommended), or keep the framework untouched and work around the gaps in
-   the app?
-3. **Live updates:** keep polling for v3 parity (recommended) and add
+Settled:
+
+- **OAuth dependency** — use `kind-knight-framework[oauth]` (`httpx`).
+- **Framework changes** — landed at `v0.3.0a3`.
+- **Session cutover** — accept one sign-out with the new cookie name; test the
+  migration and sign-in flow on a production DB copy before cutover.
+
+Open:
+
+1. **Live updates:** keep polling for v3 parity (recommended) and add
    WebSockets later, or make WebSockets part of the initial v3?
-4. **Session cutover:** preserve the existing cookie name/sessions, or accept one
-   sign-out for a cleaner `__Host-kk_session` name?
-5. **Optional features:** revive email invites, enable server-side sessions, or
+2. **Optional features:** revive email invites, enable server-side sessions, or
    keep v3 focused on parity plus multi-provider sign-in?
+3. **Deployment install:** pinned Git tag (recommended) versus a vendored wheel
+   if the LXC may not reach GitHub during deploy.
 
 ## Cutover and rollback
 
