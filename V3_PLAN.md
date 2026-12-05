@@ -215,8 +215,15 @@ migration test against a real v2 database fixture.
   the same account. `google_sub` is migrated automatically.
 - Accept one sign-out at cutover and use a clean session cookie name; test the
   migration and the sign-in flow against a production DB copy first.
-- **Multi-provider sign-in is in v3.0:** Google plus GitHub, rendered from
-  `/auth/providers`, with account linking and a linked-accounts section.
+- **Multi-provider sign-in is in v3.0:** Google, GitHub and Facebook, rendered
+  from `/auth/providers`, with account linking and a linked-accounts section.
+  Facebook needs `OAUTH_FACEBOOK_CLIENT_ID` / `OAUTH_FACEBOOK_CLIENT_SECRET`
+  and `https://checklist.foogar.com/auth/facebook/callback` in its app config.
+  Facebook may omit email and does not provide a verification flag, so its
+  email is treated as unverified: it never auto-links to an existing account.
+  Use the explicit `?link=1` flow from account settings; a signed-out Facebook
+  login with an already-used email creates a separate account, which is the
+  safe default.
 - **Sign out everywhere is in v3.0:** expose `/auth/logout-all` in the account
   UI.
 - Defer server-side sessions/active-devices and email invites; link invites
@@ -275,8 +282,8 @@ If we add WebSockets later:
    `make_app`, shell, manifest, service worker, static, health, logging,
    security headers, HTML errors. Port the shell/PWA tests.
 3. **Data and auth** — framework users/OAuth, app migrations, v2→v3 migration
-   test, dev login, Google + GitHub sign-in, account linking, sign-out-everywhere,
-   backup/restore CLI.
+   test, dev login, Google + GitHub + Facebook sign-in, account linking,
+   sign-out-everywhere, backup/restore CLI.
 4. **Core app** — lists, tasks, categories, bulk actions, reset, export/import,
    ported API tests.
 5. **Sharing and live state** — invite links, roles, blocks, members, state
@@ -310,9 +317,9 @@ If we add WebSockets later:
 - **Live updates** — polling for v3.0; WebSockets are a post-parity experiment.
 - **Tests** — pytest + pytest-asyncio.
 - **Deployment** — pull both the app and the pinned framework tag from GitHub.
-- **Optional features** — multi-provider sign-in (Google + GitHub), account
-  linking and sign-out-everywhere are in v3.0; server-side sessions, active
-  devices and email invites are deferred.
+- **Optional features** — multi-provider sign-in (Google + GitHub + Facebook),
+  account linking and sign-out-everywhere are in v3.0; server-side sessions,
+  active devices and email invites are deferred.
 
 ## Cutover and rollback
 
