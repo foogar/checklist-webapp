@@ -121,6 +121,8 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
+  /* dvh tracks the visible viewport as mobile browser chrome shows/hides. */
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -193,6 +195,9 @@ a {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
   padding: 0.5rem 0.25rem;
   border: 0;
   background: none;
@@ -325,6 +330,9 @@ a {
 }
 
 .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
   padding: 0.5rem 0.25rem;
   border: 0;
   background: none;
@@ -528,6 +536,23 @@ a {
   font-size: 0.8125rem;
 }
 
+.progress {
+  display: block;
+  height: 0.375rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.3s ease;
+}
+
 .badge {
   flex-shrink: 0;
   padding: 0.125rem 0.5rem;
@@ -590,13 +615,13 @@ a {
 }
 
 .workspace-actions .button {
-  min-height: 2.25rem;
+  min-height: var(--tap);
   padding: 0.375rem 0.75rem;
   font-size: 0.875rem;
 }
 
 .workspace-actions .link-button {
-  min-height: 2.25rem;
+  min-height: var(--tap);
   padding: 0.375rem 0.5rem;
 }
 
@@ -640,7 +665,7 @@ a {
 
 .filter-form input {
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--tap);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -717,7 +742,7 @@ a {
 }
 
 .bulk-actions .button {
-  min-height: 2rem;
+  min-height: var(--tap);
   padding: 0.25rem 0.625rem;
   font-size: 0.8125rem;
 }
@@ -825,7 +850,7 @@ a {
   align-items: center;
   gap: 0.625rem;
   min-width: 0;
-  min-height: 2.5rem;
+  min-height: 3rem;
   padding: 0.375rem 0.75rem;
   cursor: pointer;
 }
@@ -863,12 +888,16 @@ a {
   display: flex;
 }
 
+.workspace.editing .category-chip {
+  min-height: var(--tap);
+}
+
 .icon-small {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: var(--tap);
+  height: var(--tap);
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -1018,6 +1047,41 @@ a {
 
   .workspace.editing .task-meta {
     display: none;
+  }
+}
+
+/* Phones: drop the card-within-card framing so lists get the full width,
+   and anchor dialogs to the bottom edge where thumbs already are. */
+@media (max-width: 40rem) {
+  .page {
+    padding: 0.75rem 0.5rem 4rem;
+  }
+
+  .workspace {
+    padding: 0.25rem 0.5rem 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .task-card {
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    overflow-y: auto;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .dialog-body {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
 }
 

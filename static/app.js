@@ -570,6 +570,14 @@ function renderOverview() {
       list.task_count === 0 ? "No items yet" : `${done} of ${list.task_count} done`
     );
 
+    const bar = card.querySelector(".progress");
+    const progressFill = card.querySelector('[data-field="progress"]');
+    if (bar) bar.hidden = list.task_count === 0;
+    if (progressFill) {
+      const percent = list.task_count ? Math.round((done / list.task_count) * 100) : 0;
+      progressFill.style.width = `${percent}%`;
+    }
+
     const badge = card.querySelector('[data-field="badge"]');
     badge.hidden = !list.is_resettable;
 
