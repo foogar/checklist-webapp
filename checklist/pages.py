@@ -18,7 +18,6 @@ from kind_knight_framework import (
     Response,
     database,
     json_response,
-    route,
     serve_static,
     text_response,
 )
@@ -57,7 +56,6 @@ def _asset_version(request: Request, relative: str) -> str:
     return found[2].strip('"') if found else "0"
 
 
-@route("GET", r"/")
 async def index(request: Request) -> Response:
     found = _read_static(request, "index.html")
     if found is None:
@@ -77,7 +75,6 @@ async def index(request: Request) -> Response:
     )
 
 
-@route("GET", r"/offline\.html")
 async def offline_page(request: Request) -> Response:
     return serve_static(
         request,
@@ -87,7 +84,6 @@ async def offline_page(request: Request) -> Response:
     )
 
 
-@route("GET", r"/favicon\.ico")
 async def favicon(request: Request) -> Response:
     return serve_static(
         request,
@@ -97,7 +93,6 @@ async def favicon(request: Request) -> Response:
     )
 
 
-@route("GET", r"/manifest\.json")
 async def manifest(request: Request) -> Response:
     return json_response(
         {
@@ -132,7 +127,6 @@ async def manifest(request: Request) -> Response:
     )
 
 
-@route("GET", r"/sw\.js")
 async def service_worker(request: Request) -> Response:
     response = serve_static(
         request,
@@ -144,12 +138,10 @@ async def service_worker(request: Request) -> Response:
     return response
 
 
-@route("GET", r"/robots\.txt")
 async def robots(request: Request) -> Response:
     return text_response("User-agent: *\nDisallow: /\n")
 
 
-@route("GET", r"/health")
 async def health(request: Request) -> Response:
     """Liveness probe.
 
@@ -164,3 +156,15 @@ async def health(request: Request) -> Response:
     except sqlite3.Error as exc:
         database_status = f"error: {exc}"
     return json_response({"status": "ok", "database": database_status})
+
+
+def register(router) -> None:
+    """Attach this module's routes to an explicit per-app ``Router``."""
+
+    router.route("GET", r"/")(index)
+    router.route("GET", r"/offline\.html")(offline_page)
+    router.route("GET", r"/favicon\.ico")(favicon)
+    router.route("GET", r"/manifest\.json")(manifest)
+    router.route("GET", r"/sw\.js")(service_worker)
+    router.route("GET", r"/robots\.txt")(robots)
+    router.route("GET", r"/health")(health)

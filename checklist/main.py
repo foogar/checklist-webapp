@@ -14,23 +14,19 @@ from kind_knight_framework import (
     HTTPError,
     Request,
     Response,
+    Router,
     SecurityConfig,
     Settings,
     html_response,
     json_response,
     make_app,
-    route,
 )
 from kind_knight_framework.auth import oauth
 from kind_knight_framework.logger import RequestLogger
 
-from . import auth as _auth_routes  # noqa: F401 - registers app auth routes
-from . import lists_api
-from . import pages as _page_routes  # noqa: F401 - registers app pages
+from . import auth, lists_api, pages
 from .config import settings_from_env
 from .schema import APP_MIGRATIONS
-
-lists_api.register(route)
 
 CHECKLIST_CSP = CspConfig(
     default_src=("'self'",),
@@ -53,9 +49,6 @@ CHECKLIST_SECURITY = SecurityConfig(
     extra={"X-DNS-Prefetch-Control": "off"},
     csp=CHECKLIST_CSP,
 )
-
-_OAUTH_INSTALLED = False
-
 
 def error_response(request: Request, error: HTTPError) -> Response:
     """Render JSON for API paths and a small local page for everything else."""
@@ -125,11 +118,18 @@ class CachePolicy:
 def create_app(settings: Settings | None = None):
     """Create an app instance. Tests pass a temporary ``Settings``."""
 
-    global _OAUTH_INSTALLED
-
     settings = settings or settings_from_env()
+
+    # One explicit router per app instance: no global registry, so creating
+    # several apps in one process (as the tests do) cannot collide.
+    router = Router()
+    auth.register(router)
+    pages.register(router)
+    lists_api.register(router.route)
+
     app = make_app(
         settings,
+        router=router,
         health=False,  # the app supplies the /health response
         request_logger=RequestLogger(),
         security=CHECKLIST_SECURITY,
@@ -138,11 +138,7 @@ def create_app(settings: Settings | None = None):
         static_dir=settings.static_dir,
         max_body_bytes=64 * 1024,
     )
-    if not _OAUTH_INSTALLED:
-        oauth.install(app)
-        _OAUTH_INSTALLED = True
-    else:
-        app.oauth_prefix = "/auth"
+    oauth.install(app)
     return CachePolicy(app)
 
 

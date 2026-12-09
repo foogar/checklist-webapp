@@ -545,6 +545,8 @@ def _claim_invite(conn: sqlite3.Connection, token: str, user_id: int) -> int:
 
 
 def register(route) -> None:
+    """Attach this module's routes to a per-app ``Router`` (``router.route``)."""
+
     @route("GET", r"/api/lists")
     async def get_lists(request: Request) -> Response:
         user = require_user(request)

@@ -16,7 +16,6 @@ from kind_knight_framework import (
     database,
     json_response,
     redirect,
-    route,
     session_user_id,
     start_session,
 )
@@ -59,7 +58,6 @@ def safe_next(value: str) -> str:
     return value
 
 
-@route("GET", r"/api/me")
 async def api_me(request: Request) -> Response:
     """Return the signed-in user and CSRF token for the shell.
 
@@ -88,7 +86,6 @@ async def api_me(request: Request) -> Response:
     )
 
 
-@route("GET", r"/auth/login")
 async def login(request: Request) -> Response:
     """Send the browser to the configured OAuth provider."""
 
@@ -99,7 +96,6 @@ async def login(request: Request) -> Response:
     return redirect(target, status=302)
 
 
-@route("GET", r"/auth/dev-login")
 async def dev_login(request: Request) -> Response:
     """Sign in as any address, only while ``DEV_AUTH_ENABLED`` is on."""
 
@@ -122,3 +118,11 @@ async def dev_login(request: Request) -> Response:
         config=settings,
     )
     return response
+
+
+def register(router) -> None:
+    """Attach this module's routes to an explicit per-app ``Router``."""
+
+    router.route("GET", r"/api/me")(api_me)
+    router.route("GET", r"/auth/login")(login)
+    router.route("GET", r"/auth/dev-login")(dev_login)
