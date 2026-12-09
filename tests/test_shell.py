@@ -31,7 +31,17 @@ def test_header_name_is_the_account_button(client):
     assert ">Account</button>" not in shell
 
 
-def test_hsts_only_when_proxied_as_https(client):
+def test_hsts_only_when_proxied_as_https(app_settings):
+    from dataclasses import replace
+
+    from asgi_client import TestClient
+    from checklist.main import create_app
+
+    # Forwarded headers are honoured only from a trusted proxy peer; the
+    # test client connects from 127.0.0.1.
+    settings = replace(app_settings, trusted_proxies=("127.0.0.1",))
+    client = TestClient(create_app(settings))
+
     response = client.get("/", headers={"x-forwarded-proto": "https"})
 
     assert response.status == 200

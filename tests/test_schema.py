@@ -26,11 +26,12 @@ def test_empty_database_path_keeps_the_default_filename(monkeypatch):
     assert settings_from_env().database_path == APP_DIR / "checklist.db"
 
 
-def test_fresh_database_reaches_app_schema(app_settings):
-    from checklist.main import create_app
+def test_fresh_database_reaches_app_schema(app_settings, client):
     from checklist.schema import APP_MIGRATIONS
 
-    create_app(app_settings)
+    # Database initialisation is deferred to lifespan startup / first
+    # request, so drive one request before inspecting the file directly.
+    assert client.get("/health").status == 200
 
     conn = sqlite3.connect(app_settings.database_path)
     try:

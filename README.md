@@ -110,6 +110,8 @@ reach.**
 | `SESSION_SECRET` | — | Required, at least 32 characters |
 | `SESSION_COOKIE_SECURE` | `0` | Set to `1` behind HTTPS; also enables HSTS |
 | `SESSION_COOKIE_NAME` | `__Host-kk_session` when secure | Override the cookie name |
+| `SESSION_EPOCH_CACHE_SECONDS` | `5` | Seconds other processes may cache a sign-out-everywhere revocation; `0` disables |
+| `TRUSTED_PROXIES` | — | Comma-separated proxy IPs/CIDRs whose forwarded headers are honoured, e.g. `127.0.0.1,::1` behind a loopback tunnel |
 | `DEV_AUTH_ENABLED` | `0` | Enables `/auth/dev-login` |
 | `DATABASE_PATH` | `checklist.db` beside the code | SQLite file |
 | `RATE_LIMIT_ENABLED` | `1` | Master switch |
