@@ -1,4 +1,4 @@
-"""App migration coverage for a fresh v3 database."""
+"""App migration coverage for a fresh database."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _columns(path, table):
         conn.close()
 
 
-def test_empty_database_path_keeps_the_v2_filename(monkeypatch):
+def test_empty_database_path_keeps_the_default_filename(monkeypatch):
     from checklist import APP_DIR
     from checklist.config import settings_from_env
 

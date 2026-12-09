@@ -1363,6 +1363,7 @@ def register(route) -> None:
             tasks = _tasks(conn, list_id)
 
         payload = {
+            # Kept for compatibility with existing exported files.
             "format": "checklist-v2",
             "exported_at": utcnow(),
             "list": {

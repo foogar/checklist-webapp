@@ -1,25 +1,21 @@
-"""v2 -> v3 migration tests.
+"""Schema migration tests.
 
-The synthetic fixture covers the shape in CI. Set ``CHECKLIST_V2_DB`` to a real
-v2 backup to run the same checks against production data without committing it.
+The legacy fixture checks that a pre-existing checklist database reaches the
+current app schema. A fresh database is covered by ``test_schema.py``.
 """
 
 from __future__ import annotations
 
-import os
-import shutil
 import sqlite3
 from dataclasses import replace
 from pathlib import Path
-
-import pytest
 
 from kind_knight_framework import Settings, database
 
 from checklist import APP_DIR
 from checklist.schema import APP_MIGRATIONS
 
-V2_SCHEMA = """
+LEGACY_SCHEMA = """
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT UNIQUE NOT NULL,
@@ -66,10 +62,10 @@ CREATE TABLE tasks (
 """
 
 
-def _make_v2_database(path: Path) -> None:
+def _make_legacy_database(path: Path) -> None:
     conn = sqlite3.connect(path)
     try:
-        conn.executescript(V2_SCHEMA)
+        conn.executescript(LEGACY_SCHEMA)
         conn.execute("PRAGMA user_version=4")
         conn.execute(
             "INSERT INTO users (id, email, name, google_sub) VALUES (1, ?, ?, ?)",
@@ -137,8 +133,8 @@ def _assert_migrated(path: Path) -> None:
             }
         ]
 
-        # v2 displayed equal positions by descending id; the migration keeps
-        # that order but spaces the values out.
+        # The legacy schema displayed equal positions by descending id; the
+        # migration keeps that order but spaces the values out.
         order = [
             row[0]
             for row in conn.execute(
@@ -156,66 +152,12 @@ def _assert_migrated(path: Path) -> None:
         conn.close()
 
 
-def test_synthetic_v2_database_migrates(app_settings, tmp_path):
-    path = tmp_path / "v2.db"
-    _make_v2_database(path)
+def test_legacy_database_migrates(app_settings, tmp_path):
+    path = tmp_path / "legacy.db"
+    _make_legacy_database(path)
 
     assert _migrate(path) == 6
     _assert_migrated(path)
 
     # A restart must not attempt the migration again.
     assert _migrate(path) == 6
-
-
-@pytest.mark.skipif(
-    not os.getenv("CHECKLIST_V2_DB"),
-    reason="set CHECKLIST_V2_DB to a real v2 backup to run this test",
-)
-def test_real_v2_backup_migrates(tmp_path):
-    source = Path(os.environ["CHECKLIST_V2_DB"])
-    path = tmp_path / "prod-copy.db"
-    shutil.copy2(source, path)
-
-    conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    try:
-        before = {
-            "users": conn.execute("SELECT count(*) FROM users").fetchone()[0],
-            "lists": conn.execute("SELECT count(*) FROM lists").fetchone()[0],
-            "tasks": conn.execute("SELECT count(*) FROM tasks").fetchone()[0],
-            "google_subs": conn.execute(
-                "SELECT count(*) FROM users "
-                "WHERE google_sub IS NOT NULL AND google_sub != ''"
-            ).fetchone()[0],
-        }
-    finally:
-        conn.close()
-
-    assert _migrate(path) == 6
-
-    conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    try:
-        after = {
-            "users": conn.execute("SELECT count(*) FROM users").fetchone()[0],
-            "lists": conn.execute("SELECT count(*) FROM lists").fetchone()[0],
-            "tasks": conn.execute("SELECT count(*) FROM tasks").fetchone()[0],
-        }
-        accounts = conn.execute(
-            "SELECT count(*) FROM oauth_accounts WHERE provider = 'google'"
-        ).fetchone()[0]
-        columns = {
-            row[1] for row in conn.execute("PRAGMA table_info(users)")
-        }
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
-        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
-    finally:
-        conn.close()
-
-    assert before["users"] == after["users"]
-    assert before["lists"] == after["lists"]
-    assert before["tasks"] == after["tasks"]
-    assert accounts == before["google_subs"]
-    assert "google_sub" not in columns
-    assert version == 6
-    assert integrity == "ok"

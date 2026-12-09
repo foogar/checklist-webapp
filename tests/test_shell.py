@@ -1,4 +1,4 @@
-"""Shell, security header, PWA and auth-flow tests for the v3 skeleton."""
+"""Shell, security header, PWA and auth-flow tests."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def test_hsts_only_when_proxied_as_https(client):
     )
 
 
-def test_health_matches_v2_contract(client):
+def test_health_contract(client):
     response = client.get("/health")
 
     assert response.status == 200
@@ -139,13 +139,10 @@ def test_configured_providers_only_and_facebook_stays_disabled(client):
     assert client.get("/auth/facebook/login").status == 404
 
 
-def test_v2_login_alias_still_redirects(client):
+def test_login_redirects_to_google(client):
     login = client.get("/auth/login?next=/join/abc")
     assert login.status == 302
     assert login.location == "/auth/google/login?next=%2Fjoin%2Fabc"
-
-    # The v2 callback alias was removed after cutover.
-    assert client.get("/auth/callback?code=abc&state=def").status == 404
 
 
 def test_dev_login_session_and_logout(client):

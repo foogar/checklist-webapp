@@ -5,19 +5,20 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# The live host runs the service as root from /opt/checklist/venv and listens on
-# 0.0.0.0 because the proxy/tunnel is not on loopback. Move to 127.0.0.1 and a
-# dedicated user once every hop is local.
+# The example host runs the service as root from /opt/checklist/venv. Adjust
+# User= and the paths if your layout differs; a dedicated account is better.
 User=root
 WorkingDirectory=/opt/checklist
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/checklist/venv/bin/uvicorn checklist.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips *
+# Loopback is safe when the proxy or tunnel runs on this host. If it does not,
+# change --host to 0.0.0.0 and restrict port 8000 with a firewall.
+ExecStart=/opt/checklist/venv/bin/uvicorn checklist.main:app --host 127.0.0.1 --port 8000 --proxy-headers
 Restart=always
 RestartSec=2
 
-# The database lives inside the checkout (DATABASE_PATH in .env), so the unit
-# must keep /opt/checklist writable. Never run `git clean -xdf` there; it would
-# delete the live database and its WAL sidecars.
+# The database lives inside the checkout in this example (DATABASE_PATH in
+# .env), so the unit must keep /opt/checklist writable. Never run
+# `git clean -xdf` there; it would delete the live database and its WAL files.
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

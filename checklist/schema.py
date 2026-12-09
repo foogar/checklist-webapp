@@ -1,12 +1,12 @@
 """App-owned schema migrations.
 
 The framework owns ``PRAGMA user_version`` up to ``SCHEMA_VERSION`` (5). This
-module adds the checklist columns and tables above that, so a fresh database and
-a real v2 database end up in the same shape.
+module adds the checklist columns and tables above that, so a fresh database
+and an existing checklist database end up in the same shape.
 
-Every step is idempotent: the framework may have created the base tables, and a
-v2 database already has some of the columns. Nothing here assumes which case it
-is running against.
+Every step is idempotent: the framework may have created the base tables, and an
+existing database already has some of the columns. Nothing here assumes which
+case it is running against.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def _add_column(conn: sqlite3.Connection, table: str, name: str, decl: str) -> N
 
 
 def _migrate_6(conn: sqlite3.Connection) -> None:
-    """Bring the framework base schema up to the v2 checklist shape."""
+    """Bring the framework base schema up to the checklist shape."""
 
     # Lists: optimistic version, timestamps and the daily reset schedule.
     _add_column(conn, "lists", "version", "INTEGER NOT NULL DEFAULT 1")
@@ -138,9 +138,9 @@ def _migrate_6(conn: sqlite3.Connection) -> None:
         "ON tasks(list_id, deleted_at, position)"
     )
 
-    # Backfill values that the new columns need to be meaningful. Positions
-    # used to be zero and ordered by id DESC; rewriting them preserves what
-    # users see and leaves room to insert between two rows.
+    # Backfill values that the new columns need to be meaningful. Existing
+    # rows may share position 0 and were displayed by descending id; rewriting
+    # them preserves what users see and leaves room to insert between two rows.
     list_ids = [row[0] for row in conn.execute("SELECT id FROM lists")]
     for list_id in list_ids:
         rows = conn.execute(

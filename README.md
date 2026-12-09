@@ -111,17 +111,19 @@ reach.**
 
 ## Deployment
 
-The target is a small Linux host behind Cloudflare Tunnel. Bind uvicorn to
-loopback and let the tunnel terminate TLS.
+The example target is a small Linux host behind a reverse proxy or tunnel.
+Bind uvicorn to loopback and let the proxy terminate TLS.
 
-A unit file lives at `deploy/checklist.service`, matching the current host:
+`deploy/checklist.service` assumes:
 
 - checkout `/opt/checklist`
 - virtualenv `/opt/checklist/venv`
-- database path from `DATABASE_PATH` in `.env` (currently
+- database at the `DATABASE_PATH` from `.env` (for example
   `/opt/checklist/checklist.db`)
-- service runs as `root`
+- service runs as `root`; change `User=` after creating a dedicated account
 - backups go to `/var/backups/checklist`
+
+Adjust the paths in the unit and `deploy/backup.sh` if your layout differs.
 
 ```bash
 sudo install -d -m 0755 /var/backups/checklist
@@ -133,7 +135,7 @@ sudo systemctl enable --now checklist
 For a hardened deployment, create a dedicated `checklist` user, give it write
 access to the database and `.env`, and change `User=` in the unit.
 
-The database lives inside the checkout for this deployment, so never run
+The database lives inside the checkout in this example, so never run
 `git clean -xdf` there; it would delete the live database and its WAL files.
 
 Updating is one command, because migrations run at startup:
@@ -143,7 +145,7 @@ git pull origin main && sudo systemctl restart checklist
 ```
 
 `--proxy-headers` is set explicitly so the rate limiter sees real client
-addresses rather than the tunnel's.
+addresses rather than the proxy's.
 
 ### Backups
 
@@ -157,7 +159,7 @@ Uses SQLite's online backup API, so it is consistent while the app is running.
 Restore with the app stopped:
 
 ```bash
-.venv/bin/python -m checklist restore --from /var/backups/checklist/backup-2026-12-05.db
+.venv/bin/python -m checklist restore --from /var/backups/checklist/backup-YYYY-MM-DD.db
 ```
 
 ## How it works
@@ -210,43 +212,20 @@ security headers, sessions, provider discovery, account linking, lists, tasks,
 categories, bulk actions, reorder, reset, sharing, invites, blocks, state/ETag,
 presence, validation and migrations.
 
-To run the migration test against a real v2 backup:
-
-```bash
-CHECKLIST_V2_DB=/path/to/backup.db .venv/bin/python -m pytest -q
-```
-
-## Upgrading from v2
-
-The schema migrates in place: framework version 5 plus app migration 6.
-
-1. **Everyone signs in once.** The session cookie name changes.
-2. **Google identities move automatically** from `users.google_sub` to
-   `oauth_accounts`, preserving user ids.
-3. **The Google redirect URI is** `PUBLIC_BASE_URL/auth/google/callback`.
-4. **Scheduled resets need time-zone data.** Linux has it. On Windows,
-   `pip install tzdata` in the virtualenv, or schedules fall back to UTC.
-5. **Facebook stays off** until its credentials are configured.
-
 ## Project layout
 
 ```
-checklist/            the v3 application package
+checklist/            the application package
   main.py             make_app wiring, security, errors, cache policy
   pages.py            shell, manifest, service worker, health
-  auth.py             current user, dev login, legacy login alias
+  auth.py             current user, login entry point, dev login
   lists_api.py        lists, tasks, sharing, sync, export/import
   schema.py           app-owned migrations above the framework
   presence.py         in-memory "who is viewing"
 static/               shell, CSS, JS, service worker, icons
 tests/                pytest suite
-deploy/               systemd units
-V3_PLAN.md            the rebuild plan and cutover notes
+deploy/               systemd units and backup script
 ```
-
-The v2 implementation is still available on the `v2.1.0` tag (and the `v2`
-branch) for comparison or an emergency rollback. `main` contains only the v3
-package.
 
 ## Licence
 

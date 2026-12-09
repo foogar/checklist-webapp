@@ -1,4 +1,4 @@
-"""Edge cases carried over from the v2 suite: validation, invites, roles, reset."""
+"""Edge cases: validation, invites, roles and reset."""
 
 from __future__ import annotations
 

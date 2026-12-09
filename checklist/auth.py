@@ -1,8 +1,8 @@
 """App authentication routes and helpers.
 
 Sessions, OAuth callbacks and logout live in the framework. This module keeps
-the checklist-specific pieces: the current-user API, the compatibility aliases
-for v2 links, and the development login.
+the checklist-specific pieces: the current-user API, the login entry point and
+the development login.
 """
 
 from __future__ import annotations
@@ -89,8 +89,8 @@ async def api_me(request: Request) -> Response:
 
 
 @route("GET", r"/auth/login")
-async def legacy_login(request: Request) -> Response:
-    """Keep the v2 ``/auth/login`` link working."""
+async def login(request: Request) -> Response:
+    """Send the browser to the configured OAuth provider."""
 
     next_path = request.query_one("next")
     target = "/auth/google/login"

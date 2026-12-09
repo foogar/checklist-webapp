@@ -151,7 +151,7 @@ async def robots(request: Request) -> Response:
 
 @route("GET", r"/health")
 async def health(request: Request) -> Response:
-    """Liveness probe, matching v2.
+    """Liveness probe.
 
     A transient database lock must not take the site out of rotation, so the
     status stays 200 and the database result is reported in the body.

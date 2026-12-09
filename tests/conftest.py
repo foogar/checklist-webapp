@@ -1,4 +1,4 @@
-"""Pytest setup for the v3 suite.
+"""Pytest setup.
 
 Environment is set before the app is imported: the framework reads ``.env`` and
 the process environment at import time.
@@ -18,7 +18,7 @@ import pytest
 
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parent
-WORKDIR = Path(tempfile.mkdtemp(prefix="checklist-v3-test-"))
+WORKDIR = Path(tempfile.mkdtemp(prefix="checklist-test-"))
 atexit.register(shutil.rmtree, WORKDIR, ignore_errors=True)
 
 os.environ["DATABASE_PATH"] = str(WORKDIR / "bootstrap.db")
@@ -38,9 +38,6 @@ for _name in (
     "FACEBOOK_CLIENT_SECRET",
 ):
     os.environ.pop(_name, None)
-
-# The v2 unittest suite drove the old root modules; it was replaced by the
-# pytest suites here when the v2 code was removed at cutover.
 
 if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))

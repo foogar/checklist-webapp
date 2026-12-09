@@ -1,4 +1,4 @@
-"""Collaborative Checklists v3.
+"""Collaborative Checklists.
 
 The framework supplies the web pipeline, sessions, OAuth and database helpers.
 This package contains only the checklist behaviour: the shell, lists, sharing

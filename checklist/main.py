@@ -126,7 +126,7 @@ def create_app(settings: Settings | None = None):
     settings = settings or settings_from_env()
     app = make_app(
         settings,
-        health=False,  # the app supplies the v2-compatible /health response
+        health=False,  # the app supplies the /health response
         request_logger=RequestLogger(),
         security=CHECKLIST_SECURITY,
         error_handler=error_response,

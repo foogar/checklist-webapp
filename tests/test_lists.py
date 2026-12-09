@@ -1,4 +1,4 @@
-"""Core lists, tasks, bulk, reset and sharing behaviour in v3."""
+"""Core lists, tasks, bulk, reset and sharing behaviour."""
 
 from __future__ import annotations
 
