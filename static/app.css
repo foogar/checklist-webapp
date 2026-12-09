@@ -244,6 +244,12 @@ a {
   margin: 0;
 }
 
+/* Bottom navigation is phone-only (see the 40rem media query below); on
+   wider screens the header carries the same actions. */
+.bottom-nav {
+  display: none;
+}
+
 /* -------------------------------------------------------------- controls */
 
 .button {
@@ -380,6 +386,20 @@ a {
   display: grid;
   gap: 0.75rem;
   width: min(100%, 20rem);
+}
+
+.install-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: min(60rem, calc(100% - 2rem));
+  margin: 1rem auto 0;
+  padding: 0.75rem 1rem;
+}
+
+.install-hint p {
+  margin: 0;
 }
 
 .card {
@@ -623,6 +643,49 @@ a {
 .workspace-actions .link-button {
   min-height: var(--tap);
   padding: 0.375rem 0.5rem;
+}
+
+/* Overflow menu for the rarer edit actions (export, delete list) so the
+   workspace header stays to one row on a phone. */
+.more-wrap {
+  position: relative;
+}
+
+.more-button {
+  min-width: var(--tap);
+  padding-inline: 0.5rem;
+  font-weight: 700;
+}
+
+.more-menu {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  z-index: 30;
+  display: none;
+  min-width: 11rem;
+  padding: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.more-wrap.open .more-menu {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.more-item {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+}
+
+.more-item.link-button {
+  padding-inline: 0.75rem;
+  color: var(--danger);
+  text-decoration: none;
 }
 
 .hint {
@@ -1054,7 +1117,50 @@ a {
    and anchor dialogs to the bottom edge where thumbs already are. */
 @media (max-width: 40rem) {
   .page {
-    padding: 0.75rem 0.5rem 4rem;
+    padding: 0.75rem 0.5rem calc(6rem + env(safe-area-inset-bottom));
+  }
+
+  /* Header account cluster moves to the bottom bar; the welcome screen's
+     Sign in link (same slot, signed out) stays. */
+  .auth-slot .user-name {
+    display: none;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.5rem max(1rem, env(safe-area-inset-right))
+      max(0.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow-topbar);
+  }
+
+  .bottom-nav-item {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .bottom-nav-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .toasts {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+
+  .welcome {
+    min-height: calc(100dvh - 6rem);
+    align-content: center;
   }
 
   .workspace {

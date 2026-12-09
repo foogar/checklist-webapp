@@ -118,6 +118,12 @@ async def manifest(request: Request) -> Response:
                     "type": "image/png",
                     "purpose": "any",
                 },
+                {
+                    "src": "/static/icon-maskable-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "maskable",
+                },
             ],
         },
         headers={

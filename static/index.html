@@ -39,9 +39,16 @@
     Offline — checklists cannot be loaded or changed until the connection is back.
   </p>
 
+  <div class="install-hint card" id="install-hint" hidden>
+    <p><strong>Install this app</strong> — tap the Share button, then “Add to Home Screen”.</p>
+    <button type="button" class="button button-ghost" id="install-hint-close">Dismiss</button>
+  </div>
+
   <main class="page" id="main" tabindex="-1">
     <p class="loading">Loading…</p>
   </main>
+
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Primary" hidden></nav>
 
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
@@ -186,6 +193,10 @@
       <p class="muted">Every linked provider can sign in to this same account.</p>
 
       <div class="dialog-actions">
+        <form method="post" action="/auth/logout" class="logout-form">
+          <input type="hidden" name="csrf" data-field="csrf">
+          <button type="submit" class="button">Log out</button>
+        </form>
         <form method="post" action="/auth/logout-all" class="logout-form">
           <input type="hidden" name="csrf" data-field="csrf">
           <button type="submit" class="button button-danger">Sign out everywhere</button>
@@ -199,10 +210,11 @@
 
   <template id="tpl-signed-in">
     <button type="button" class="user-name link-button" data-field="name" data-action="account" aria-label="Account"></button>
-    <form method="post" action="/auth/logout" class="logout-form">
-      <input type="hidden" name="csrf" data-field="csrf">
-      <button type="submit" class="link-button">Log out</button>
-    </form>
+  </template>
+
+  <template id="tpl-bottom-nav">
+    <button type="button" class="button button-ghost bottom-nav-item" data-action="home">Lists</button>
+    <button type="button" class="button button-ghost bottom-nav-item" data-action="account" aria-label="Account"><span class="bottom-nav-label" data-field="name"></span></button>
   </template>
 
   <template id="tpl-welcome">
@@ -258,16 +270,21 @@
           <button type="button" class="button button-ghost" data-action="select-items" hidden>Select</button>
           <button type="button" class="button button-ghost" data-action="share" hidden>Share</button>
           <button type="button" class="button button-ghost" data-action="settings" hidden>Settings</button>
-          <a class="button button-ghost" data-action="export" href="#" hidden>Export List</a>
+          <div class="more-wrap" data-slot="more-wrap" hidden>
+            <button type="button" class="button button-ghost more-button" data-action="more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions">···</button>
+            <div class="more-menu" role="menu">
+              <a class="button button-ghost more-item" data-action="export" href="#" role="menuitem" hidden>Export List</a>
+              <button type="button" class="link-button danger more-item" data-action="delete-list" role="menuitem" hidden>Delete list</button>
+            </div>
+          </div>
           <button type="button" class="button button-warn" data-action="reset" hidden>Reset</button>
-          <button type="button" class="link-button danger" data-action="delete-list" hidden>Delete</button>
         </div>
       </div>
 
       <p class="presence" data-slot="presence" hidden></p>
 
       <p class="hint" data-slot="edit-hint" hidden>
-        Reordering, export, delete, and list settings are available while editing.
+        Reordering and settings are available while editing; export and delete are in the ··· menu.
       </p>
 
       <form class="add-form" data-action="add-task">

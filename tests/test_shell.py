@@ -31,6 +31,22 @@ def test_header_name_is_the_account_button(client):
     assert ">Account</button>" not in shell
 
 
+def test_pwa_shell_has_bottom_nav_overflow_menu_and_install_hint(client):
+    shell = client.get("/").text
+    assert 'id="tpl-bottom-nav"' in shell
+    assert 'data-action="home"' in shell
+    assert 'data-slot="more-wrap"' in shell
+    assert 'data-action="more"' in shell
+    assert 'id="install-hint"' in shell
+    # Single-device logout now lives in the account dialog, not the header.
+    assert 'action="/auth/logout"' in shell
+
+
+def test_manifest_includes_a_maskable_icon(client):
+    icons = client.get("/manifest.json").json()["icons"]
+    assert any("maskable" in icon.get("purpose", "") for icon in icons)
+
+
 def test_hsts_only_when_proxied_as_https(app_settings):
     from dataclasses import replace
 

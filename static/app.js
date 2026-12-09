@@ -17,6 +17,7 @@ const state = {
   user: null,
   csrf: "",
   providers: [],
+  providersLoaded: false,
   accounts: [],
   offline: !navigator.onLine,
   lists: [],
@@ -56,6 +57,9 @@ const dom = {
   themeToggle: document.getElementById("theme-toggle"),
   brand: document.getElementById("brand"),
   installButton: document.getElementById("install-button"),
+  installHint: document.getElementById("install-hint"),
+  installHintClose: document.getElementById("install-hint-close"),
+  bottomNav: document.getElementById("bottom-nav"),
   offlineBanner: document.getElementById("offline-banner"),
   toasts: document.getElementById("toasts"),
   newListDialog: document.getElementById("dlg-new-list"),
@@ -74,6 +78,7 @@ const dom = {
 
 const templates = {
   signedIn: document.getElementById("tpl-signed-in"),
+  bottomNav: document.getElementById("tpl-bottom-nav"),
   welcome: document.getElementById("tpl-welcome"),
   overview: document.getElementById("tpl-overview"),
   listCard: document.getElementById("tpl-list-card"),
@@ -402,14 +407,28 @@ function render() {
 
 function renderAuth() {
   dom.authSlot.replaceChildren();
+  dom.bottomNav.replaceChildren();
   if (state.user) {
     const fragment = clone(templates.signedIn);
     fill(fragment, "name", state.user.name || state.user.email);
-    fill(fragment, "csrf", state.csrf);
     const account = fragment.querySelector('[data-action="account"]');
     if (account) account.addEventListener("click", openAccountDialog);
     dom.authSlot.append(fragment);
+
+    // The bottom bar mirrors the header name button for thumb reach on
+    // phones; CSS only shows it at small widths.
+    const nav = clone(templates.bottomNav);
+    fill(nav, "name", state.user.name || state.user.email);
+    nav
+      .querySelector('[data-action="home"]')
+      ?.addEventListener("click", () => showOverview());
+    nav
+      .querySelector('[data-action="account"]')
+      ?.addEventListener("click", openAccountDialog);
+    dom.bottomNav.append(nav);
+    dom.bottomNav.hidden = false;
   } else {
+    dom.bottomNav.hidden = true;
     const providers = orderedProviders();
     const link = document.createElement("a");
     link.className = "button button-primary";
@@ -441,7 +460,11 @@ function providerButtons() {
   if (!providers.length) {
     const note = document.createElement("p");
     note.className = "muted";
-    note.textContent = "Sign-in is not configured yet.";
+    // Until the providers request settles, an empty list means "still
+    // loading", not "nothing configured" — avoid flashing the latter.
+    note.textContent = state.providersLoaded
+      ? "Sign-in is not configured yet."
+      : "Loading sign-in options…";
     return [note];
   }
   return providers.map((name) => {
@@ -633,7 +656,7 @@ function renderWorkspace() {
   hint.hidden = !state.editing;
   hint.textContent = state.selecting
     ? "Select items to change them together."
-    : "Reordering, export, delete, and list settings are available while editing.";
+    : "Reordering and settings are available while editing; export and delete are in the ··· menu.";
 
   const resetButton = section.querySelector('[data-action="reset"]');
   resetButton.hidden =
@@ -649,6 +672,9 @@ function renderWorkspace() {
   const exportLink = section.querySelector('[data-action="export"]');
   exportLink.hidden = !manage;
   exportLink.href = `/api/lists/${list.id}/export`;
+
+  const moreWrap = section.querySelector('[data-slot="more-wrap"]');
+  if (moreWrap) moreWrap.hidden = !manage;
 
   const form = section.querySelector('[data-action="add-task"]');
   if (list.role === "viewer" || state.selecting) {
@@ -2231,6 +2257,45 @@ function focusAdd() {
   if (input) input.focus();
 }
 
+function closeMoreMenus() {
+  for (const wrap of document.querySelectorAll(".more-wrap.open")) {
+    wrap.classList.remove("open");
+    wrap
+      .querySelector('[data-action="more"]')
+      ?.setAttribute("aria-expanded", "false");
+  }
+}
+
+function toggleMoreMenu(button) {
+  const wrap = button.closest(".more-wrap");
+  if (!wrap) return;
+  const willOpen = !wrap.classList.contains("open");
+  closeMoreMenus();
+  wrap.classList.toggle("open", willOpen);
+  button.setAttribute("aria-expanded", String(willOpen));
+}
+
+function maybeShowInstallHint() {
+  const hint = dom.installHint;
+  if (!hint) return;
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  if (standalone) return;
+  const ua = navigator.userAgent;
+  const isIOS =
+    /iPhone|iPad|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!isIOS) return;
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem("checklist-install-hint-dismissed") === "1";
+  } catch (error) {
+    dismissed = false;
+  }
+  if (!dismissed) hint.hidden = false;
+}
+
 function wireEvents() {
   dom.themeToggle.addEventListener("click", toggleTheme);
   dom.brand.addEventListener("click", () => showOverview());
@@ -2286,6 +2351,28 @@ function wireEvents() {
     if (dialog) dialog.close("cancel");
   });
 
+  // Overflow menus: an inside click (the toggle, or an item) is handled by
+  // the main delegation above; anything else closes them.
+  document.addEventListener("click", (event) => {
+    if (event.target.closest(".more-wrap")) {
+      if (event.target.closest(".more-item")) closeMoreMenus();
+      return;
+    }
+    closeMoreMenus();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMoreMenus();
+  });
+
+  dom.installHintClose?.addEventListener("click", () => {
+    if (dom.installHint) dom.installHint.hidden = true;
+    try {
+      localStorage.setItem("checklist-install-hint-dismissed", "1");
+    } catch (error) {
+      // Private mode: the hint simply reappears next launch.
+    }
+  });
+
   dom.main.addEventListener("click", async (event) => {
     const target = event.target.closest("[data-action]");
     if (!target) return;
@@ -2339,7 +2426,11 @@ function wireEvents() {
       case "reset":
         await resetList();
         break;
+      case "more":
+        toggleMoreMenu(target);
+        break;
       case "delete-list":
+        closeMoreMenus();
         await deleteList();
         break;
       case "move-up":
@@ -2671,6 +2762,7 @@ async function loadProviders() {
     // single compatible link.
     state.providers = [];
   }
+  state.providersLoaded = true;
 }
 
 async function boot() {
@@ -2680,6 +2772,7 @@ async function boot() {
   // Enable the colour transition only once the stored theme is in place.
   requestAnimationFrame(() => document.body.classList.add("theme-ready"));
   wireEvents();
+  maybeShowInstallHint();
   setOffline(!navigator.onLine);
   render();
 
