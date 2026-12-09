@@ -198,8 +198,7 @@
   <input type="file" id="import-file" accept="application/json,.json" hidden>
 
   <template id="tpl-signed-in">
-    <span class="user-name" data-field="name"></span>
-    <button type="button" class="link-button" data-action="account">Account</button>
+    <button type="button" class="user-name link-button" data-field="name" data-action="account" aria-label="Account"></button>
     <form method="post" action="/auth/logout" class="logout-form">
       <input type="hidden" name="csrf" data-field="csrf">
       <button type="submit" class="link-button">Log out</button>

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-__version__ = "3.1.0"
+__version__ = "3.1.1"
 
 # Repository root: `.env`, `static/` and the deploy files live here.
 APP_DIR = Path(__file__).resolve().parent.parent

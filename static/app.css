@@ -227,6 +227,12 @@ a {
   white-space: nowrap;
   font-size: 0.875rem;
   color: var(--text-muted);
+  text-align: left;
+}
+
+/* The user's name is the account button in the header. */
+.user-name.link-button:hover {
+  color: var(--text);
 }
 
 .logout-form {

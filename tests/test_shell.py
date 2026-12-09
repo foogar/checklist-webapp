@@ -22,6 +22,15 @@ def test_shell_has_versioned_assets_and_security_headers(client):
     assert "strict-transport-security" not in response.headers
 
 
+def test_header_name_is_the_account_button(client):
+    shell = client.get("/").text
+    # The signed-in header shows the user's name as the account control,
+    # rather than a name next to a separate "Account" button.
+    assert 'class="user-name link-button"' in shell
+    assert 'data-action="account"' in shell
+    assert ">Account</button>" not in shell
+
+
 def test_hsts_only_when_proxied_as_https(client):
     response = client.get("/", headers={"x-forwarded-proto": "https"})
 
