@@ -1117,9 +1117,12 @@ a {
    and anchor dialogs to the bottom edge where thumbs already are. */
 @media (max-width: 40rem) {
   .page {
-    /* Bottom clearance for the fixed bottom nav (~61px tall) plus a small
-       breathing gap; more than this reads as dead space after the last row. */
-    padding: 0.75rem 0.5rem calc(4.25rem + env(safe-area-inset-bottom));
+    /* Bottom clearance exactly equals the fixed bottom nav's height
+       (0.5rem top padding + 44px button + max(0.5rem, inset) bottom
+       padding + 1px border), so the last row sits flush against the nav
+       when scrolled to the end — no dead space. */
+    padding: 0.75rem 0.5rem
+      calc(3.3125rem + max(0.5rem, env(safe-area-inset-bottom)));
   }
 
   /* Header account cluster moves to the bottom bar; the welcome screen's
@@ -1166,7 +1169,7 @@ a {
   }
 
   .workspace {
-    padding: 0.25rem 0.5rem 0.5rem;
+    padding: 0.25rem 0.5rem 0;
     border: 0;
     border-radius: 0;
     background: transparent;
