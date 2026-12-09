@@ -6,16 +6,17 @@
  * the app opens, renders from the last cached state, and shows which changes
  * are waiting to be sent.
  *
- * /api/ and /auth/ are never cached or served from cache. Those responses are
- * per-user, and serving one person's checklists to the next person to use the
- * browser is exactly the bug a cache-first rule would introduce.
+ * /api/, /auth/ and /health are never cached or served from cache. Those
+ * responses are per-user (or must stay live), and serving one person's
+ * checklists to the next person to use the browser is exactly the bug a
+ * cache-first rule would introduce.
  *
  * Bump VERSION when the logic in this file changes. Asset edits do not need a
  * bump: their URLs carry a content hash, and a successful navigation refreshes
  * the cached shell, so the new URLs are picked up on their own.
  */
 
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE = `checklist-${VERSION}`;
 
 // Fetched at install. The shell's own <link> and <script> URLs are discovered
@@ -78,8 +79,13 @@ self.addEventListener("fetch", (event) => {
   // than being cached somewhere it cannot be validated.
   if (url.origin !== self.location.origin) return;
 
-  // Authenticated traffic: never cached, never served from cache.
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) {
+  // Authenticated traffic and the liveness probe: never cached, never served
+  // from cache.
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/auth/") ||
+    url.pathname === "/health"
+  ) {
     return;
   }
 

@@ -67,21 +67,25 @@ def error_response(request: Request, error: HTTPError) -> Response:
 
     detail = html_escape(error.detail)
     if error.status == 404:
-        return html_response(
+        response = html_response(
             '<!doctype html><meta charset="utf-8"><title>Not found</title>'
             '<link rel="stylesheet" href="/static/app.css">'
             '<main class="page"><h1>Not found</h1>'
             '<p><a href="/">Back to checklists</a></p></main>',
             status=404,
         )
-    return html_response(
-        '<!doctype html><meta charset="utf-8"><title>Something went wrong</title>'
-        '<link rel="stylesheet" href="/static/app.css">'
-        '<main class="page"><h1>Something went wrong</h1>'
-        f"<p>{detail}</p>"
-        '<p><a href="/">Back to checklists</a></p></main>',
-        status=error.status,
-    )
+    else:
+        response = html_response(
+            '<!doctype html><meta charset="utf-8"><title>Something went wrong</title>'
+            '<link rel="stylesheet" href="/static/app.css">'
+            '<main class="page"><h1>Something went wrong</h1>'
+            f"<p>{detail}</p>"
+            '<p><a href="/">Back to checklists</a></p></main>',
+            status=error.status,
+        )
+    # Keep headers such as Allow on a 405; the JSON branch already does.
+    response.headers.update(error.headers)
+    return response
 
 
 class CachePolicy:

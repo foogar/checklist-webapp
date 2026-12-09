@@ -52,6 +52,11 @@ def test_html_and_api_errors_are_rendered_separately(client):
     assert api.json() == {"detail": "Not found"}
     assert api.headers["cache-control"] == "no-store"
 
+    # HTML errors keep headers such as Allow, like the JSON branch does.
+    method = client.post("/", json_body={})
+    assert method.status == 405
+    assert "GET" in method.headers.get("allow", "")
+
 
 def response_has_csp(response) -> bool:
     return "content-security-policy" in response.headers

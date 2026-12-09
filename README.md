@@ -71,10 +71,17 @@ Then visit `http://127.0.0.1:8000`.
 
 The Facebook provider is implemented but disabled until both
 `OAUTH_FACEBOOK_CLIENT_ID` and `OAUTH_FACEBOOK_CLIENT_SECRET` are set. Add
-`PUBLIC_BASE_URL/auth/facebook/callback` to the Meta app and restart. Set
-`OAUTH_FACEBOOK_TRUST_EMAIL=1` only if a Facebook email should auto-link to an
-existing account. `OAUTH_FACEBOOK_API_VERSION` overrides the Graph API version
-when Meta retires the current default.
+`PUBLIC_BASE_URL/auth/facebook/callback` to the Meta app and restart.
+
+Facebook exposes no email-verification flag, so the framework never treats a
+Facebook email as verified and stores linked identities with
+`email_verified=0`. Keep `OAUTH_FACEBOOK_TRUST_EMAIL` and
+`OAUTH_FACEBOOK_ALLOW_UNVERIFIED_EMAIL_LINKING` off (both default off) and let
+people link Facebook explicitly from **Account** while signed in. Turning
+either switch on enables account linking by unverified email and logs a
+warning — only do that if you accept that an unverified address can attach a
+Facebook identity to an existing account. `OAUTH_FACEBOOK_API_VERSION`
+overrides the Graph API version when Meta retires the current default.
 
 ### Testing without a provider
 
@@ -98,13 +105,15 @@ reach.**
 | `OAUTH_GITHUB_CLIENT_ID` / `_SECRET` | — | GitHub credentials |
 | `OAUTH_GITHUB_TRUST_EMAIL` | `0` | Auto-link GitHub's verified email |
 | `OAUTH_FACEBOOK_CLIENT_ID` / `_SECRET` | — | Enables Facebook when both are set |
-| `OAUTH_FACEBOOK_TRUST_EMAIL` | `0` | Trust Facebook email for auto-linking |
+| `OAUTH_FACEBOOK_TRUST_EMAIL` | `0` | Legacy switch; enabling it opts into unverified-email linking (logs a warning). Leave off |
+| `OAUTH_FACEBOOK_ALLOW_UNVERIFIED_EMAIL_LINKING` | `0` | Explicit unverified-email linking. Leave off; link from Account instead |
 | `SESSION_SECRET` | — | Required, at least 32 characters |
 | `SESSION_COOKIE_SECURE` | `0` | Set to `1` behind HTTPS; also enables HSTS |
 | `SESSION_COOKIE_NAME` | `__Host-kk_session` when secure | Override the cookie name |
 | `DEV_AUTH_ENABLED` | `0` | Enables `/auth/dev-login` |
 | `DATABASE_PATH` | `checklist.db` beside the code | SQLite file |
 | `RATE_LIMIT_ENABLED` | `1` | Master switch |
+| `RATE_LIMIT_BACKEND` | `memory` | `sqlite` shares counters across workers; use it with `--workers > 1` |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` | `600` / `60` | General limit |
 | `RATE_LIMIT_AUTH_REQUESTS` / `RATE_LIMIT_AUTH_WINDOW` | `20` / `60` | `/auth/*` limit |
 | `HOST` / `PORT` | `127.0.0.1` / `8000` | Bind address for `python -m checklist` |
@@ -147,6 +156,11 @@ git pull origin main && sudo systemctl restart checklist
 `--proxy-headers` is set explicitly so the rate limiter sees real client
 addresses rather than the proxy's.
 
+The default topology is one uvicorn worker with local SQLite. If you run
+`--workers > 1` on one host, set `RATE_LIMIT_BACKEND=sqlite` in `.env` so the
+effective limit is the configured one rather than per-process, and keep the
+same `SESSION_SECRET` and database across workers.
+
 ### Backups
 
 ```bash
@@ -188,6 +202,13 @@ browser ── HTTP ── uvicorn ── checklist.main:app
   reply cannot create a duplicate.
 - **Invite links** store only a SHA-256 hash of the token. Expiry, use count
   and role are checked at claim time.
+- **PWA / offline scope** — `/sw.js` is served from the root (scope `/`) with
+  `Service-Worker-Allowed: /`. The worker caches the shell, manifest and
+  `/static/` assets only; `/api/`, `/auth/` and `/health` are never cached or
+  served from cache. Offline writes are the app's outbox: mutations queue in
+  `localStorage` with an `Idempotency-Key` and replay exactly once on
+  reconnect. There is no Background Sync; replay happens when the tab is open
+  and online.
 
 ## Security
 
