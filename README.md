@@ -108,6 +108,7 @@ reach.**
 | `OAUTH_FACEBOOK_TRUST_EMAIL` | `0` | Legacy switch; enabling it opts into unverified-email linking (logs a warning). Leave off |
 | `OAUTH_FACEBOOK_ALLOW_UNVERIFIED_EMAIL_LINKING` | `0` | Explicit unverified-email linking. Leave off; link from Account instead |
 | `SESSION_SECRET` | — | Required, at least 32 characters |
+| `SESSION_SECRET_PREVIOUS` | — | Comma-separated old secrets accepted while rotating `SESSION_SECRET`; new cookies always sign with the current secret |
 | `SESSION_COOKIE_SECURE` | `0` | Set to `1` behind HTTPS; also enables HSTS |
 | `SESSION_COOKIE_NAME` | `__Host-kk_session` when secure | Override the cookie name |
 | `SESSION_EPOCH_CACHE_SECONDS` | `5` | Seconds other processes may cache a sign-out-everywhere revocation; `0` disables |
@@ -116,6 +117,7 @@ reach.**
 | `DATABASE_PATH` | `checklist.db` beside the code | SQLite file |
 | `RATE_LIMIT_ENABLED` | `1` | Master switch |
 | `RATE_LIMIT_BACKEND` | `memory` | `sqlite` shares counters across workers; use it with `--workers > 1` |
+| `GZIP_ENABLED` / `GZIP_MIN_BYTES` | `0` / `1024` | Opt-in gzip compression; unnecessary behind Cloudflare, which compresses at the edge |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` | `600` / `60` | General limit |
 | `RATE_LIMIT_AUTH_REQUESTS` / `RATE_LIMIT_AUTH_WINDOW` | `20` / `60` | `/auth/*` limit |
 | `HOST` / `PORT` | `127.0.0.1` / `8000` | Bind address for `python -m checklist` |
